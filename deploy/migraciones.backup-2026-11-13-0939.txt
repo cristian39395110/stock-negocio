@@ -1,0 +1,4 @@
+# Migraciones que actualizar.sh corre en el VPS en cada actualización (después del respaldo de la base).
+# Una por línea: nombre del script de backend/scripts/. Cada una tiene que poder correrse varias veces
+# sin cambiar nada si ya está aplicada.
+aplicarConfiguracionSistema.js

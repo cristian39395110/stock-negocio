@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict');
+const {configurar,ocultarConfiguracion}=require('../src/services/precioPresentacionService');
+assert.deepEqual(configurar({}),{modoPrecio:'manual',porcentajeRecargo:null,redondeoPrecio:0});
+const original={modoPrecio:'porcentaje',porcentajeRecargo:'50.00',redondeoPrecio:50};
+assert.deepEqual(configurar({nombre:'Otro'},original),original);
+assert.deepEqual(configurar({modoPrecio:'manual'},original),{...original,modoPrecio:'manual'});
+for(const row of [{modoPrecio:'margen'},{redondeoPrecio:25},{modoPrecio:'porcentaje'},{porcentajeRecargo:-1},{porcentajeRecargo:'1.234'},{porcentajeRecargo:'100000000'}])assert.throws(()=>configurar(row));
+const p={costo:100,porcentajeGanancia:50,presentaciones:[{...original,precioVenta:150}]};
+ocultarConfiguracion(p);assert.deepEqual(p,{presentaciones:[{precioVenta:150}]});
+console.log('OK configuración: compatibilidad manual, conservación parcial, porcentajes exactos, límites, reglas y ocultación al vendedor.');

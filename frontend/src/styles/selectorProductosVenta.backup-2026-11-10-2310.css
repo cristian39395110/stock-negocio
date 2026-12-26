@@ -1,0 +1,382 @@
+
+/* ==========================================
+   SELECTOR DE PRODUCTOS - PUNTO DE VENTA
+   ========================================== */
+
+.venta-selector-nuevo {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  margin-top: 12px;
+}
+
+.venta-selector-nuevo *,
+.venta-selector-nuevo *::before,
+.venta-selector-nuevo *::after {
+  box-sizing: border-box;
+}
+
+/* ==========================================
+   TARJETA PRINCIPAL
+   ========================================== */
+
+.venta-producto-card {
+  width: 100%;
+  min-width: 0;
+  padding: 13px 15px;
+  background: #ffffff;
+  border: 1px solid #e0eae4;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 59, 42, 0.025);
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.venta-producto-card:hover {
+  border-color: #a8d0b8;
+  background: #fcfefd;
+  box-shadow: 0 3px 12px rgba(15, 59, 42, 0.055);
+}
+
+/* ==========================================
+   INFORMACION DEL PRODUCTO
+   ========================================== */
+
+.venta-producto-superior {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.venta-producto-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.venta-producto-info h3 {
+  margin: 0 0 4px;
+  color: #173e30;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.15px;
+  overflow-wrap: anywhere;
+}
+
+.venta-producto-detalle {
+  margin: 0 0 3px;
+  color: #7b8d82;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.venta-producto-codigo {
+  display: block;
+  color: #96a69b;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+/* ==========================================
+   INDICADOR DE STOCK
+   ========================================== */
+
+.venta-producto-stock {
+  flex-shrink: 0;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.venta-stock-disponible {
+  background: #e4f5e9;
+  color: #08724c;
+}
+
+.venta-stock-bajo {
+  background: #fff2d9;
+  color: #a2620b;
+}
+
+.venta-stock-agotado {
+  background: #fdeaea;
+  color: #c12c2c;
+}
+
+/* ==========================================
+   PARTE INFERIOR
+   ========================================== */
+
+.venta-producto-inferior {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* ==========================================
+   PRESENTACIONES: KILO, BOLSA, UNIDAD
+   ========================================== */
+
+.venta-producto-presentaciones {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+.venta-presentacion-opcion {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 5px;
+  flex: 1 1 120px;
+  min-width: 0;
+  max-width: 200px;
+  min-height: 60px;
+  padding: 9px 12px;
+  background: #f6f9f7;
+  border: 1.5px solid #dce7e0;
+  border-radius: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.venta-presentacion-opcion:hover:not(:disabled) {
+  background: #edf7f1;
+  border-color: #8dc4a5;
+}
+
+.venta-presentacion-opcion.activa {
+  padding: 9px 12px;
+  background: #e6f4eb;
+  border: 1.5px solid #128255;
+  box-shadow: inset 0 0 0 0.5px #128255;
+}
+
+.venta-presentacion-opcion:focus-visible {
+  outline: 3px solid rgba(18, 130, 85, 0.2);
+  outline-offset: 2px;
+}
+
+.venta-presentacion-opcion:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  background: #f4f6f5;
+}
+
+.venta-presentacion-nombre {
+  color: #60766a;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.venta-presentacion-opcion.activa .venta-presentacion-nombre {
+  color: #286346;
+}
+
+.venta-presentacion-precio {
+  color: #164d37;
+  font-size: 15px;
+  font-weight: 850;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.venta-presentacion-opcion.activa .venta-presentacion-precio {
+  color: #086b46;
+}
+
+/* ==========================================
+   BOTON AGREGAR
+   ========================================== */
+
+.venta-producto-agregar {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  align-self: stretch;
+  min-width: 102px;
+  min-height: 60px;
+  padding: 10px 13px;
+  border: 1px solid #14513f;
+  border-radius: 10px;
+  background: #14513f;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.venta-producto-agregar:hover:not(:disabled) {
+  background: #0c3c2e;
+  border-color: #0c3c2e;
+}
+
+.venta-producto-agregar:focus-visible {
+  outline: 3px solid rgba(18, 130, 85, 0.25);
+  outline-offset: 2px;
+}
+
+.venta-producto-agregar:disabled {
+  background: #b9d0c4;
+  border-color: #b9d0c4;
+  color: #ffffff;
+  cursor: not-allowed;
+}
+
+.venta-agregar-icono {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* ==========================================
+   SIN RESULTADOS
+   ========================================== */
+
+.venta-productos-vacio {
+  padding: 38px 16px;
+  border: 1px dashed #d5e5da;
+  border-radius: 12px;
+  background: #fafcfb;
+  text-align: center;
+  color: #819087;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ==========================================
+   PANTALLAS MEDIANAS
+   ========================================== */
+
+@media (max-width: 1100px) {
+  .venta-producto-inferior {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .venta-presentacion-opcion {
+    max-width: 220px;
+  }
+
+  .venta-producto-agregar {
+    width: auto;
+  }
+}
+
+/* ==========================================
+   TABLETS Y CONTENEDORES ANGOSTOS
+   ========================================== */
+
+@media (max-width: 750px) {
+  .venta-producto-card {
+    padding: 12px;
+  }
+
+  .venta-producto-inferior {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .venta-producto-presentaciones {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .venta-presentacion-opcion {
+    width: 100%;
+    max-width: none;
+    min-height: 60px;
+  }
+
+  .venta-producto-agregar {
+    width: 100%;
+    min-height: 43px;
+    align-self: auto;
+  }
+}
+
+/* ==========================================
+   CELULARES
+   ========================================== */
+
+@media (max-width: 600px) {
+  .venta-selector-nuevo {
+    gap: 9px;
+    margin-top: 10px;
+  }
+
+  .venta-producto-card {
+    padding: 12px;
+    border-radius: 11px;
+  }
+
+  .venta-producto-superior {
+    margin-bottom: 11px;
+  }
+
+  .venta-producto-info h3 {
+    font-size: 14px;
+  }
+
+  .venta-producto-stock {
+    padding: 5px 8px;
+    font-size: 10px;
+  }
+
+  .venta-producto-presentaciones {
+    gap: 7px;
+  }
+
+  .venta-presentacion-opcion {
+    min-height: 59px;
+    padding: 9px 10px;
+  }
+
+  .venta-presentacion-opcion.activa {
+    padding: 9px 10px;
+  }
+
+  .venta-presentacion-precio {
+    font-size: 14px;
+  }
+
+  .venta-producto-agregar {
+    min-height: 44px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .venta-producto-presentaciones {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

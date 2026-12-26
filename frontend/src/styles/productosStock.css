@@ -1,0 +1,231 @@
+/* ==========================================
+   PRODUCTOS Y STOCK (diseño nuevo) y PONERLE FOTO
+   Todo bajo .ps / .pf para no tocar otras pantallas.
+   ========================================== */
+
+.ps, .pf {
+  --ps-texto: #1a1a1a;
+  --ps-gris: #5b5b57;
+  --ps-borde: #e4e4df;
+  --ps-borde-fuerte: #d4d4cf;
+  --ps-suave: #f4f4f1;
+  --ps-azul: #1f5fd1;
+  --ps-azul-osc: #16479e;
+  --ps-azul-fondo: #eef3fc;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  color: var(--ps-texto);
+  min-width: 0;
+}
+.ps *, .ps *::before, .ps *::after, .pf *, .pf *::before, .pf *::after { box-sizing: border-box; }
+.ps h1, .pf h1 { margin: 0; font-size: 30px; font-weight: 700; }
+.ps-gris { color: var(--ps-gris); font-size: 13px; }
+.ps-oculto { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ps-link { background: none; border: 0; padding: 4px 0; color: var(--ps-azul); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+
+/* Botones */
+.ps-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 0 16px; border-radius: 12px;
+  border: 1px solid var(--ps-borde-fuerte); background: #fff; color: var(--ps-texto);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.ps-btn:hover:not(:disabled) { border-color: #9a9a94; }
+.ps-btn:disabled { opacity: .55; cursor: not-allowed; }
+.ps-btn-primario { background: var(--ps-azul); border-color: var(--ps-azul); color: #fff; font-size: 15px; font-weight: 700; }
+.ps-btn-primario:hover:not(:disabled) { background: var(--ps-azul-osc); border-color: var(--ps-azul-osc); }
+.ps-btn-chico { min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 13px; }
+.ps-btn-icono { width: 40px; padding: 0; }
+
+/* Cabecera */
+.ps-cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.ps-sub { margin: 4px 0 0; font-size: 15px; color: #4a4a46; }
+.ps-cabecera-botones { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Recuadros (también son filtros) */
+.ps-recuadros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ps-recuadro {
+  position: relative; display: flex; flex-direction: column; border-radius: 14px;
+  border: 1px solid var(--ps-borde); background: #fff; cursor: pointer; min-height: 84px;
+}
+/* La casilla "Solo stock bajo" cubre todo su recuadro, invisible: cualquier toque la marca. */
+.ps-recuadro-casilla { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.ps-recuadro > input + .ps-recuadro-texto, .ps-recuadro-boton { padding: 14px 18px 0; }
+.ps-recuadro > strong { padding: 0 18px 12px; }
+.ps-recuadro-boton {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; flex: 1;
+  border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; padding-bottom: 12px; border-radius: 14px;
+}
+.ps-recuadro-texto { font-size: 13px; font-weight: 600; }
+.ps-recuadro strong { font-size: 28px; line-height: 1.15; }
+.ps-recuadro.activo { border: 2px solid currentColor; }
+.ps-recuadro:focus-within { outline: 2px solid var(--ps-azul); outline-offset: 2px; }
+.ps-recuadro-bajo { background: #fff4e5; border-color: #f3d9b1; color: #8a4b08; }
+.ps-recuadro-sin { background: #fdeeec; border-color: #f2c4bf; color: #9b1c12; }
+.ps-recuadro-foto { background: var(--ps-azul-fondo); border-color: #c9d6f0; color: var(--ps-azul-osc); }
+.ps-recuadro-accion {
+  position: absolute; top: 10px; right: 10px; min-height: 32px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid #b9c7e3; background: #fff; color: var(--ps-azul-osc); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+
+/* Búsqueda y filtros */
+.ps-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ps-buscar {
+  flex: 1 1 360px; display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 16px;
+  border-radius: 12px; border: 1px solid var(--ps-borde-fuerte); background: #fff; color: #6b6b66;
+}
+.ps-buscar input { flex: 1; min-width: 0; border: 0 !important; outline: none; font: inherit; font-size: 15px; background: transparent; padding: 0 !important; box-shadow: none !important; color: var(--ps-texto); }
+.ps-buscar:focus-within { outline: 2px solid var(--ps-azul); outline-offset: 1px; }
+.ps-filtros select {
+  min-height: 50px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--ps-borde-fuerte);
+  background: #fff; font: inherit; font-size: 14px; color: var(--ps-texto); max-width: 220px;
+}
+
+/* Lista */
+.ps-lista { background: #fff; border: 1px solid var(--ps-borde); border-radius: 16px; overflow: visible; }
+.ps-tabla { width: 100%; border-collapse: collapse; }
+.ps-tabla thead th {
+  text-align: left; padding: 10px 14px; font-size: 12px; font-weight: 600; color: var(--ps-gris);
+  text-transform: uppercase; letter-spacing: .04em; background: #fafaf8; border-bottom: 1px solid #ecece7;
+}
+.ps-tabla thead th:first-child { border-top-left-radius: 16px; }
+.ps-tabla thead th:last-child { border-top-right-radius: 16px; }
+.ps-tabla tbody td { padding: 14px 10px; border-top: 1px solid #f0f0ec; vertical-align: middle; }
+.ps-tabla tbody td:first-child { padding-left: 14px; }
+.ps-tabla tbody td:last-child { padding-right: 14px; }
+.ps-tabla tbody tr:first-child td { border-top: 0; }
+.ps-foto { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; display: block; background: var(--ps-suave); }
+.ps-foto-vacia {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 2px dashed #b9c7e3; background: #f7f9fe; color: var(--ps-azul); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; padding: 0;
+}
+.ps-foto-muda { cursor: default; color: #9aa7c2; }
+.ps-celda-producto, .ps-celda-costo { display: table-cell; }
+.ps-celda-producto strong { display: block; font-size: 16px; }
+.ps-celda-producto .ps-gris, .ps-celda-costo .ps-gris, .ps-celda-stock > .ps-gris { display: block; margin-top: 3px; }
+.ps-codigo { font-size: 12px; }
+.ps-precios { display: flex; flex-wrap: wrap; gap: 6px; max-width: 420px; }
+.ps-precio { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 9px; background: var(--ps-suave); font-size: 13px; }
+.ps-precio > span { color: #4a4a46; }
+.ps-precio strong { font-size: 14px; }
+.ps-stock { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ps-stock strong { font-size: 17px; }
+.ps-estado { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 9px; }
+.ps-estado-bien { color: #17643a; background: #eaf5ee; }
+.ps-estado-bajo { color: #8a4b08; background: #fff4e5; }
+.ps-estado-sin { color: #9b1c12; background: #fdeeec; }
+.ps-celda-costo strong { font-size: 14px; }
+/* Acciones en dos renglones compactos: [Editar][Subir precio] / [Ingreso / ajuste][⋯] */
+/* La columna toma justo el ancho de sus botones (no se aprietan ni se cortan). */
+/* Anchos fijos: foto, stock, costo y acciones; producto y precios reparten el resto. */
+.ps-tabla { table-layout: fixed; }
+.ps-col-foto { width: 86px; }
+.ps-col-stock { width: 160px; }
+.ps-col-costo { width: 170px; }
+.ps-col-acciones { width: 252px; }
+/* app.css pone "white-space: nowrap" a todas las celdas: acá el texto sí baja de renglón. */
+.ps-tabla th, .ps-tabla td { white-space: normal; overflow-wrap: anywhere; }
+.ps-tabla td.ps-celda-acciones { white-space: nowrap; }
+.ps-precio { flex-wrap: wrap; }
+.ps-tabla tbody tr:hover td { background: #fbfbf9; }
+.ps-acciones { display: grid; grid-template-columns: auto auto; gap: 6px; justify-content: end; }
+.ps-acciones .ps-btn { width: 100%; padding: 0 10px; }
+.ps-acciones .ps-menu { display: flex; justify-content: flex-end; }
+.ps-acciones .ps-menu > .ps-btn-icono { width: 40px; }
+.ps-menu { position: relative; }
+.ps-menu-lista {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 220px;
+  display: flex; flex-direction: column; padding: 6px; background: #fff; border: 1px solid var(--ps-borde);
+  border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, .12);
+}
+.ps-menu-lista button {
+  min-height: 42px; padding: 0 12px; border: 0; border-radius: 8px; background: none; text-align: left;
+  font: inherit; font-size: 14px; color: var(--ps-texto); cursor: pointer;
+}
+.ps-menu-lista button:hover:not(:disabled) { background: var(--ps-suave); }
+.ps-menu-lista .ps-peligro { color: #9b1c12; }
+.ps-vacio { text-align: center; color: var(--ps-gris); padding: 28px 14px !important; }
+.ps-paginacion {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 16px; border-top: 1px solid #ecece7; font-size: 14px; color: #4a4a46;
+}
+.ps-paginacion-botones { display: flex; align-items: center; gap: 10px; }
+
+/* ---------- Ponerle foto ---------- */
+.pf-cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.pf-cabecera p { margin: 4px 0 0; font-size: 15px; }
+.pf-avance { display: flex; align-items: center; gap: 16px; background: #fff; border: 1px solid var(--ps-borde); border-radius: 14px; padding: 14px 18px; }
+.pf-avance strong { flex: none; }
+.pf-barra { flex: 1; height: 10px; border-radius: 999px; background: #ecece7; overflow: hidden; }
+.pf-barra > div { height: 100%; background: #17643a; border-radius: 999px; transition: width .3s; }
+.pf-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.pf-tarjeta { background: #fff; border: 1px solid var(--ps-borde); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.pf-zona {
+  min-height: 170px; border-radius: 12px; border: 2px dashed #b9c7e3; background: #f7f9fe;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  color: var(--ps-azul); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; padding: 10px; text-align: center;
+}
+.pf-zona.activa, .pf-zona:hover:not(:disabled) { border-color: var(--ps-azul); background: var(--ps-azul-fondo); }
+.pf-zona:disabled { opacity: .6; cursor: wait; }
+.pf-foto { position: relative; height: 170px; border-radius: 12px; overflow: hidden; background: var(--ps-suave); }
+.pf-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pf-guardada { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #17643a; background: #eaf5ee; border-radius: 999px; padding: 4px 10px; }
+.pf-datos { display: flex; flex-direction: column; gap: 2px; }
+.pf-datos strong { font-size: 15px; }
+
+.pf-uno { display: flex; flex-direction: column; gap: 12px; }
+.pf-uno-caja { background: #fff; border: 1px solid var(--ps-borde); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.pf-sobre { font-size: 12px; font-weight: 700; color: var(--ps-gris); text-transform: uppercase; letter-spacing: .04em; }
+.pf-uno-nombre { font-size: 22px; line-height: 1.25; }
+.pf-zona-grande { min-height: 260px; margin-top: 6px; }
+.pf-zona-grande strong { font-size: 18px; }
+.pf-zona-grande span { font-size: 13px; color: #33496f; font-weight: 500; }
+.pf-uno-botones { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.pf-saltear { background: #e9e9e4; border-color: #e9e9e4; min-height: 52px; font-size: 16px; }
+.pf-siguen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: #4a4a46; }
+.pf-chip { padding: 4px 9px; border-radius: 999px; background: #fff; border: 1px solid var(--ps-borde); }
+.pf-fin { background: #eaf5ee; border: 1px solid #c3e3ce; border-radius: 18px; padding: 28px 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; color: #17643a; text-align: center; }
+.pf-fin strong { font-size: 18px; }
+
+/* ---------- Tablet y celular: cada producto es una tarjeta ---------- */
+@media (max-width: 900px) {
+  .ps-recuadros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1100px) {
+  .ps-tabla { table-layout: auto; }
+  .ps-lista { background: transparent; border: 0; }
+  .ps-tabla, .ps-tabla tbody { display: block; }
+  .ps-tabla thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ps-tabla tbody tr {
+    display: grid; grid-template-columns: 76px minmax(0, 1fr); column-gap: 12px; row-gap: 8px;
+    background: #fff; border: 1px solid var(--ps-borde); border-radius: 14px; padding: 12px; margin-bottom: 10px;
+  }
+  .ps-tabla tbody td { display: block; padding: 0; border: 0; }
+  .ps-celda-foto { grid-row: span 4; width: auto; }
+  .ps-celda-producto strong { font-size: 15px; }
+  .ps-precios { max-width: none; }
+  .ps-precio { padding: 4px 8px; font-size: 12px; }
+  .ps-celda-costo { grid-column: 2; }
+  .ps-celda-acciones { grid-column: 1 / -1; width: auto; white-space: normal; }
+  .ps-acciones { grid-template-columns: repeat(3, minmax(0, 1fr)) 44px; justify-content: stretch; }
+  .ps-acciones .ps-btn { padding: 0 6px; font-size: 12.5px; white-space: normal; line-height: 1.15; }
+  .ps-acciones .ps-menu > .ps-btn-icono { width: 44px; }
+  .ps-vacio { background: #fff; border-radius: 14px; }
+  .ps-paginacion { background: #fff; border: 1px solid var(--ps-borde); border-radius: 14px; }
+}
+
+@media (max-width: 600px) {
+  .ps h1, .pf h1 { font-size: 24px; }
+  .ps-cabecera-botones { width: 100%; }
+  .ps-cabecera-botones .ps-btn { flex: 1 1 140px; font-size: 13px; padding: 0 10px; }
+  .ps-cabecera-botones .ps-btn-primario { order: -1; flex-basis: 100%; font-size: 15px; }
+  .ps-recuadro strong { font-size: 22px; }
+  .ps-recuadro-accion { position: static; margin: 0 12px 10px; }
+  .ps-filtros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ps-buscar { grid-column: 1 / -1; }
+  .ps-filtros select { min-height: 44px; padding: 0 6px; font-size: 12.5px; max-width: none; width: 100%; }
+  .ps-foto { width: 60px; height: 60px; }
+  .ps-menu-lista { right: 0; }
+  .pf-avance { flex-wrap: wrap; }
+}

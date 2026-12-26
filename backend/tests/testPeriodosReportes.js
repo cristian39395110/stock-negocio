@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+const {resolverPeriodo}=require('../src/services/periodoReportesService');
+const ahora=new Date('2026-10-24T02:00:00Z'),tenant=1;
+assert.equal(resolverPeriodo(tenant,{periodo:'hoy'},ahora).desde,'2026-10-23');
+assert.equal(resolverPeriodo(tenant,{periodo:'ayer'},ahora).desde,'2026-10-22');
+assert.equal(resolverPeriodo(tenant,{periodo:'ultimos7'},ahora).desde,'2026-10-17');
+assert.equal(resolverPeriodo(tenant,{periodo:'mes'},ahora).desde,'2026-10-01');
+assert.equal(resolverPeriodo(tenant,{periodo:'mes'},ahora).hasta,'2026-10-31');
+assert.equal(resolverPeriodo(tenant,{periodo:'mesAnterior'},ahora).desde,'2026-09-01');
+assert.equal(resolverPeriodo(tenant,{periodo:'mesAnterior'},ahora).hasta,'2026-09-30');
+const corto=resolverPeriodo(tenant,{periodo:'personalizado',desde:'2026-03-08',hasta:'2026-03-08',zonaHoraria:'America/New_York'});
+assert.equal(corto.fin-corto.inicio,23*3600000);
+const largo=resolverPeriodo(tenant,{periodo:'personalizado',desde:'2026-11-01',hasta:'2026-11-01',zonaHoraria:'America/New_York'});
+assert.equal(largo.fin-largo.inicio,25*3600000);
+for(const q of [{periodo:'desconocido'},{zonaHoraria:'no-existe'},{periodo:'personalizado',desde:'2026-02-30',hasta:'2026-03-01'},{periodo:'personalizado',desde:'2026-03-02',hasta:'2026-03-01'}])assert.throws(()=>resolverPeriodo(tenant,q));
+console.log('OK: seis períodos, días locales junto a medianoche UTC, rangos inválidos y días de 23/25 horas por horario de verano.');

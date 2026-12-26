@@ -1,0 +1,16 @@
+node_modules/
+frontend/dist/
+.env
+backend/.env
+backend/data/
+backend/uploads/*
+!backend/uploads/test_fixtures/
+*.log
+backend/backups/
+frontend/test-results/
+backend/imagenes-productos/
+
+# Copias completas hechas a mano (traen un .env adentro) y paquetes armados para el VPS.
+respaldos/
+deploy/paquetes/
+**/.env

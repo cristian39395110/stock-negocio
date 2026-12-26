@@ -1,0 +1,710 @@
+{
+  "fechaUTC": "2026-10-28T13:06:05.472Z",
+  "aplicadas": [
+    {
+      "numero": 1,
+      "descripcion": "ALTER TABLE `proveedores` ADD UNIQUE INDEX `uq_remito_proveedores` (`forrajeriaId`,`id`)"
+    },
+    {
+      "numero": 2,
+      "descripcion": "ALTER TABLE `productos` ADD UNIQUE INDEX `uq_remito_productos` (`forrajeriaId`,`id`)"
+    },
+    {
+      "numero": 3,
+      "descripcion": "ALTER TABLE `presentaciones_producto` ADD UNIQUE INDEX `uq_remito_presentaciones_producto` (`forrajeriaId`,`productoId`,`id`)"
+    },
+    {
+      "numero": 4,
+      "descripcion": "ALTER TABLE `stock_movimientos` ADD UNIQUE INDEX `uq_remito_stock_movimientos` (`forrajeriaId`,`productoId`,`id`)"
+    },
+    {
+      "numero": 5,
+      "descripcion": "CREATE TABLE remitos_ia ("
+    },
+    {
+      "numero": 6,
+      "descripcion": "CREATE TABLE remitos_ia_detalle ("
+    },
+    {
+      "numero": 7,
+      "descripcion": "CREATE TABLE asociaciones_producto_proveedor ("
+    }
+  ],
+  "estado": "completada_y_verificada",
+  "sinRespaldo": "El usuario indicó que no requiere respaldo en su base local de pruebas.",
+  "sha256": "0d1b8f335db333cde738e67609333f97b697316f29c4d68aa8d20e5c0c93e92f",
+  "servidor": {
+    "base": "forrajeria_saas",
+    "hostname": "LAPTOP-7E5QJS7A",
+    "puerto": 3306,
+    "directorio": "C:\\xampp\\mysql\\data\\",
+    "version": "10.4.32-MariaDB",
+    "foreignKeyChecks": 1,
+    "remoto": "127.0.0.1",
+    "puertoRemoto": 3306,
+    "dbSync": "false"
+  },
+  "filasAntes": {
+    "productos": {
+      "cantidad": 6,
+      "sha256": "915f98d8d81d80c83b67629780c924bbc6ed74ddc8e88fd9e8038972c7234617"
+    },
+    "ventas": {
+      "cantidad": 6,
+      "sha256": "689a076f5aefe2c5fa1823f61a31584558bb0a7eb5938f2bc919d1169f05f24c"
+    },
+    "usuarios": {
+      "cantidad": 2,
+      "sha256": "6d1cb4d58b65d65cf10a2eb6ba12ed81b5596459ea7da49a21c56f1e466249a0"
+    },
+    "presentaciones_producto": {
+      "cantidad": 17,
+      "sha256": "d8a96a3d75f64af5042a0aecea852ccf7c4583ddeece9ed8b843e78d9dcfdee6"
+    },
+    "stock_movimientos": {
+      "cantidad": 17,
+      "sha256": "0e373a98774784d80f80a9c88b038067cca141267364c7eb81be9e40c7f3b93f"
+    }
+  },
+  "filasDespues": {
+    "productos": {
+      "cantidad": 6,
+      "sha256": "915f98d8d81d80c83b67629780c924bbc6ed74ddc8e88fd9e8038972c7234617"
+    },
+    "ventas": {
+      "cantidad": 6,
+      "sha256": "689a076f5aefe2c5fa1823f61a31584558bb0a7eb5938f2bc919d1169f05f24c"
+    },
+    "usuarios": {
+      "cantidad": 2,
+      "sha256": "6d1cb4d58b65d65cf10a2eb6ba12ed81b5596459ea7da49a21c56f1e466249a0"
+    },
+    "presentaciones_producto": {
+      "cantidad": 17,
+      "sha256": "d8a96a3d75f64af5042a0aecea852ccf7c4583ddeece9ed8b843e78d9dcfdee6"
+    },
+    "stock_movimientos": {
+      "cantidad": 17,
+      "sha256": "0e373a98774784d80f80a9c88b038067cca141267364c7eb81be9e40c7f3b93f"
+    }
+  },
+  "datosPreservados": true,
+  "tablas": [
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "ENGINE": "InnoDB"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "ENGINE": "InnoDB"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "ENGINE": "InnoDB"
+    }
+  ],
+  "indices": [
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "INDEX_NAME": "confirmadoPorUsuarioId",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "confirmadoPorUsuarioId"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "INDEX_NAME": "ix_asociacion_codigo",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "INDEX_NAME": "ix_asociacion_codigo",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "proveedorId"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "INDEX_NAME": "ix_asociacion_codigo",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "codigoProveedor"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "INDEX_NAME": "ix_asociacion_producto",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "INDEX_NAME": "ix_asociacion_producto",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "productoId"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "INDEX_NAME": "ix_asociacion_producto",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "presentacionId"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "INDEX_NAME": "uq_asociacion_proveedor",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "INDEX_NAME": "uq_asociacion_proveedor",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "proveedorId"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "INDEX_NAME": "uq_asociacion_proveedor",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "claveAsociacion"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "INDEX_NAME": "uq_remito_presentaciones_producto",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "INDEX_NAME": "uq_remito_presentaciones_producto",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "productoId"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "INDEX_NAME": "uq_remito_presentaciones_producto",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "id"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "INDEX_NAME": "uq_remito_productos",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "INDEX_NAME": "uq_remito_productos",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "id"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "INDEX_NAME": "uq_remito_proveedores",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "INDEX_NAME": "uq_remito_proveedores",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "id"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "confirmadoPorUsuarioId",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "confirmadoPorUsuarioId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "ix_remito_estado",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "ix_remito_estado",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "estado"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "ix_remito_estado",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "createdAt"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "ix_remito_fotos",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "ix_remito_fotos",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "hashImagenes"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "ix_remito_numero",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "ix_remito_numero",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "proveedorId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "ix_remito_numero",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "numeroComprobante"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "uq_remito_comprobante",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "uq_remito_comprobante",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "claveComprobanteConfirmado"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "uq_remito_reintento",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "uq_remito_reintento",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "claveIdempotencia"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "uq_remito_tenant_id",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "uq_remito_tenant_id",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "id"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "INDEX_NAME": "usuarioId",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "usuarioId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "INDEX_NAME": "forrajeriaId",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "INDEX_NAME": "forrajeriaId",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "productoId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "INDEX_NAME": "forrajeriaId",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "stockMovimientoId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "INDEX_NAME": "ix_remito_detalle",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "INDEX_NAME": "ix_remito_detalle",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "remitoId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "INDEX_NAME": "ix_remito_producto",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "INDEX_NAME": "ix_remito_producto",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "productoId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "INDEX_NAME": "ix_remito_producto",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "presentacionId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "INDEX_NAME": "uq_remito_fila",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "remitoId"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "INDEX_NAME": "uq_remito_fila",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "filaNumero"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "INDEX_NAME": "uq_remito_movimiento",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "stockMovimientoId"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "INDEX_NAME": "uq_remito_stock_movimientos",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "INDEX_NAME": "uq_remito_stock_movimientos",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "productoId"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "INDEX_NAME": "uq_remito_stock_movimientos",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "id"
+    }
+  ],
+  "fks": [
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "CONSTRAINT_NAME": "asociaciones_producto_proveedor_ibfk_1",
+      "COLUMN_NAME": "forrajeriaId",
+      "REFERENCED_TABLE_NAME": "forrajerias",
+      "REFERENCED_COLUMN_NAME": "id",
+      "ORDINAL_POSITION": 1,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "CONSTRAINT_NAME": "asociaciones_producto_proveedor_ibfk_2",
+      "COLUMN_NAME": "forrajeriaId",
+      "REFERENCED_TABLE_NAME": "proveedores",
+      "REFERENCED_COLUMN_NAME": "forrajeriaId",
+      "ORDINAL_POSITION": 1,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "CONSTRAINT_NAME": "asociaciones_producto_proveedor_ibfk_2",
+      "COLUMN_NAME": "proveedorId",
+      "REFERENCED_TABLE_NAME": "proveedores",
+      "REFERENCED_COLUMN_NAME": "id",
+      "ORDINAL_POSITION": 2,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "CONSTRAINT_NAME": "asociaciones_producto_proveedor_ibfk_3",
+      "COLUMN_NAME": "forrajeriaId",
+      "REFERENCED_TABLE_NAME": "productos",
+      "REFERENCED_COLUMN_NAME": "forrajeriaId",
+      "ORDINAL_POSITION": 1,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "CONSTRAINT_NAME": "asociaciones_producto_proveedor_ibfk_3",
+      "COLUMN_NAME": "productoId",
+      "REFERENCED_TABLE_NAME": "productos",
+      "REFERENCED_COLUMN_NAME": "id",
+      "ORDINAL_POSITION": 2,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "CONSTRAINT_NAME": "asociaciones_producto_proveedor_ibfk_4",
+      "COLUMN_NAME": "forrajeriaId",
+      "REFERENCED_TABLE_NAME": "presentaciones_producto",
+      "REFERENCED_COLUMN_NAME": "forrajeriaId",
+      "ORDINAL_POSITION": 1,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "CONSTRAINT_NAME": "asociaciones_producto_proveedor_ibfk_4",
+      "COLUMN_NAME": "productoId",
+      "REFERENCED_TABLE_NAME": "presentaciones_producto",
+      "REFERENCED_COLUMN_NAME": "productoId",
+      "ORDINAL_POSITION": 2,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "CONSTRAINT_NAME": "asociaciones_producto_proveedor_ibfk_4",
+      "COLUMN_NAME": "presentacionId",
+      "REFERENCED_TABLE_NAME": "presentaciones_producto",
+      "REFERENCED_COLUMN_NAME": "id",
+      "ORDINAL_POSITION": 3,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "asociaciones_producto_proveedor",
+      "CONSTRAINT_NAME": "asociaciones_producto_proveedor_ibfk_5",
+      "COLUMN_NAME": "confirmadoPorUsuarioId",
+      "REFERENCED_TABLE_NAME": "usuarios",
+      "REFERENCED_COLUMN_NAME": "id",
+      "ORDINAL_POSITION": 1,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "CONSTRAINT_NAME": "remitos_ia_ibfk_1",
+      "COLUMN_NAME": "forrajeriaId",
+      "REFERENCED_TABLE_NAME": "forrajerias",
+      "REFERENCED_COLUMN_NAME": "id",
+      "ORDINAL_POSITION": 1,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "CONSTRAINT_NAME": "remitos_ia_ibfk_2",
+      "COLUMN_NAME": "forrajeriaId",
+      "REFERENCED_TABLE_NAME": "proveedores",
+      "REFERENCED_COLUMN_NAME": "forrajeriaId",
+      "ORDINAL_POSITION": 1,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "CONSTRAINT_NAME": "remitos_ia_ibfk_2",
+      "COLUMN_NAME": "proveedorId",
+      "REFERENCED_TABLE_NAME": "proveedores",
+      "REFERENCED_COLUMN_NAME": "id",
+      "ORDINAL_POSITION": 2,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "CONSTRAINT_NAME": "remitos_ia_ibfk_3",
+      "COLUMN_NAME": "usuarioId",
+      "REFERENCED_TABLE_NAME": "usuarios",
+      "REFERENCED_COLUMN_NAME": "id",
+      "ORDINAL_POSITION": 1,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia",
+      "CONSTRAINT_NAME": "remitos_ia_ibfk_4",
+      "COLUMN_NAME": "confirmadoPorUsuarioId",
+      "REFERENCED_TABLE_NAME": "usuarios",
+      "REFERENCED_COLUMN_NAME": "id",
+      "ORDINAL_POSITION": 1,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "CONSTRAINT_NAME": "remitos_ia_detalle_ibfk_1",
+      "COLUMN_NAME": "forrajeriaId",
+      "REFERENCED_TABLE_NAME": "forrajerias",
+      "REFERENCED_COLUMN_NAME": "id",
+      "ORDINAL_POSITION": 1,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "CONSTRAINT_NAME": "remitos_ia_detalle_ibfk_2",
+      "COLUMN_NAME": "forrajeriaId",
+      "REFERENCED_TABLE_NAME": "remitos_ia",
+      "REFERENCED_COLUMN_NAME": "forrajeriaId",
+      "ORDINAL_POSITION": 1,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "CONSTRAINT_NAME": "remitos_ia_detalle_ibfk_2",
+      "COLUMN_NAME": "remitoId",
+      "REFERENCED_TABLE_NAME": "remitos_ia",
+      "REFERENCED_COLUMN_NAME": "id",
+      "ORDINAL_POSITION": 2,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "CONSTRAINT_NAME": "remitos_ia_detalle_ibfk_3",
+      "COLUMN_NAME": "forrajeriaId",
+      "REFERENCED_TABLE_NAME": "productos",
+      "REFERENCED_COLUMN_NAME": "forrajeriaId",
+      "ORDINAL_POSITION": 1,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "CONSTRAINT_NAME": "remitos_ia_detalle_ibfk_3",
+      "COLUMN_NAME": "productoId",
+      "REFERENCED_TABLE_NAME": "productos",
+      "REFERENCED_COLUMN_NAME": "id",
+      "ORDINAL_POSITION": 2,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "CONSTRAINT_NAME": "remitos_ia_detalle_ibfk_4",
+      "COLUMN_NAME": "forrajeriaId",
+      "REFERENCED_TABLE_NAME": "presentaciones_producto",
+      "REFERENCED_COLUMN_NAME": "forrajeriaId",
+      "ORDINAL_POSITION": 1,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "CONSTRAINT_NAME": "remitos_ia_detalle_ibfk_4",
+      "COLUMN_NAME": "productoId",
+      "REFERENCED_TABLE_NAME": "presentaciones_producto",
+      "REFERENCED_COLUMN_NAME": "productoId",
+      "ORDINAL_POSITION": 2,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "CONSTRAINT_NAME": "remitos_ia_detalle_ibfk_4",
+      "COLUMN_NAME": "presentacionId",
+      "REFERENCED_TABLE_NAME": "presentaciones_producto",
+      "REFERENCED_COLUMN_NAME": "id",
+      "ORDINAL_POSITION": 3,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "CONSTRAINT_NAME": "remitos_ia_detalle_ibfk_5",
+      "COLUMN_NAME": "forrajeriaId",
+      "REFERENCED_TABLE_NAME": "stock_movimientos",
+      "REFERENCED_COLUMN_NAME": "forrajeriaId",
+      "ORDINAL_POSITION": 1,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "CONSTRAINT_NAME": "remitos_ia_detalle_ibfk_5",
+      "COLUMN_NAME": "productoId",
+      "REFERENCED_TABLE_NAME": "stock_movimientos",
+      "REFERENCED_COLUMN_NAME": "productoId",
+      "ORDINAL_POSITION": 2,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    },
+    {
+      "TABLE_NAME": "remitos_ia_detalle",
+      "CONSTRAINT_NAME": "remitos_ia_detalle_ibfk_5",
+      "COLUMN_NAME": "stockMovimientoId",
+      "REFERENCED_TABLE_NAME": "stock_movimientos",
+      "REFERENCED_COLUMN_NAME": "id",
+      "ORDINAL_POSITION": 3,
+      "UPDATE_RULE": "RESTRICT",
+      "DELETE_RULE": "RESTRICT"
+    }
+  ]
+}

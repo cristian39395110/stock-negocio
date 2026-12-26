@@ -1,0 +1,346 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { apiFetch } from '../services/api';
+import { RUBROS, nombreRubro } from '../services/rubros';
+import '../styles/admin.css';
+const money = n => Number(n || 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
+const date = d => d ? new Date(d).toLocaleString('es-AR',{hourCycle:'h23'}) : '—';
+const soloFecha = d => d ? new Date(d).toLocaleDateString('es-AR') : '—';
+// Fecha (AAAA-MM-DD) en hora de Argentina, para los campos de tipo fecha.
+const fechaInput = d => new Date(new Date(d || Date.now()).getTime() - 3 * 3600000).toISOString().slice(0, 10);
+function useData(url) {
+  const [data, setData] = useState(null), [error, setError] = useState('');
+  async function load() { try { setData(await apiFetch(url)); setError(''); } catch (e) { setError(e.message); } }
+  useEffect(() => { load(); }, [url]);
+  return { data, error, load };
+}
+function ErrorMessage({ error }) { return error ? <p className="error" role="alert">{error}</p> : null; }
+function Table({ columns, rows }) { return <div className="table-scroll"><table><thead><tr>{columns.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody>{rows.length ? rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j}>{v}</td>)}</tr>) : <tr><td colSpan={columns.length}>No hay registros.</td></tr>}</tbody></table></div>; }
+function Field({ name, title, type = 'text', value, ...props }) { return <label>{title}<input name={name} type={type} defaultValue={value} {...props} /></label>; }
+function useAction(load) {
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false), [success, setSuccess] = useState('');
+  async function run(url, body, method = 'POST') { setBusy(true); setError(''); setSuccess(''); try { const r = await apiFetch(url, { method, body: JSON.stringify(body) }); setSuccess(r.mensaje || 'Cambios guardados.'); await load?.(); return r; } catch (e) { setError(e.message); } finally { setBusy(false); } }
+  const limpiar = () => { setError(''); setSuccess(''); };
+  return { run, busy, error, success, limpiar };
+}
+function Status({ action }) { return <><ErrorMessage error={action.error} />{action.success && <p role="status" className="success">{action.success}</p>}</>; }
+
+// ---------- Estados de la suscripción, en palabras simples ----------
+const ESTADOS = { PRUEBA: 'En prueba', ACTIVA: 'Al día', TOLERANCIA: '2 días para pagar', SUSPENDIDA: 'Bloqueado', CANCELADA: 'De baja' };
+function EstadoSuscripcion({ estado }) { return <span className={`badge badge-${String(estado || '').toLowerCase()}`}>{ESTADOS[estado] || estado}</span>; }
+function diasRestantes(f) {
+  if (f.estadoSuscripcion === 'CANCELADA') return '—';
+  if (f.estadoSuscripcion === 'SUSPENDIDA') return 'Bloqueado';
+  if (f.estadoSuscripcion === 'TOLERANCIA') return `Se corta el ${date(f.fechaLimiteTolerancia)}`;
+  const dias = Math.ceil((new Date(f.fechaVencimiento) - Date.now()) / 86400000);
+  return dias <= 0 ? 'Vence hoy' : dias === 1 ? '1 día' : `${dias} días`;
+}
+function Copiar({ texto }) {
+  const [ok, setOk] = useState(false);
+  if (!texto) return null;
+  return <button type="button" className="btn btn-secondary" onClick={async () => { try { await navigator.clipboard.writeText(texto); setOk(true); setTimeout(() => setOk(false), 1500); } catch { /* sin portapapeles */ } }}>{ok ? 'Copiado' : 'Copiar'}</button>;
+}
+
+export {default as CajaPage} from './CajaPage';
+
+// ---------- Mi suscripción (dueño del comercio) ----------
+export function SuscripcionPage() {
+  const {data,error,load} = useData('/suscripciones/mi-suscripcion'); const action=useAction(load); const s = data?.suscripcion;
+  const t = s?.transferencia || {};
+  const hayTransferencia = !!(t.alias || t.cbu);
+  return <><h1>Mi suscripción</h1><p>Estado de tu servicio, cómo pagarlo e historial de pagos.</p><ErrorMessage error={error} /><Status action={action}/>
+    {s && <>
+      <div className="panel">
+        <EstadoSuscripcion estado={s.estado} />
+        <h2>{s.nombreForrajeria}</h2>
+        <p className="stat">{money(s.precioMensual)} <small>/ mes</small></p>
+        {s.planNombre && <p className="muted">Plan {s.planNombre}</p>}
+        {s.estado === 'PRUEBA' && <p>Tu período de prueba termina el <strong>{soloFecha(s.fechaVencimiento)}</strong>. Después se empieza a cobrar la suscripción mensual.</p>}
+        {s.estado === 'ACTIVA' && <p>Pagado hasta el <strong>{soloFecha(s.fechaVencimiento)}</strong>.</p>}
+        {s.estado === 'TOLERANCIA' && <p className="notice">Tu suscripción venció. Tenés hasta el <strong>{date(s.fechaLimiteTolerancia)}</strong> para pagar; después el sistema se bloquea.</p>}
+        {s.estado === 'SUSPENDIDA' && <p className="notice">El sistema está bloqueado por falta de pago. Podés ver tu historial y cerrar la caja; al pagar se habilita de nuevo.</p>}
+        {s.estado === 'CANCELADA' && <p className="notice">La suscripción está dada de baja. Para volver a usar el sistema, comunicate con el administrador.</p>}
+        <button className="btn btn-secondary" onClick={load}>Actualizar estado</button>
+      </div>
+      {s.estado !== 'CANCELADA' && <div className="form-grid">
+        <div className="panel">
+          <h2>Débito automático</h2>
+          <p>Se te cobra {money(s.precioMensual)} todos los meses con Mercado Pago, sin que tengas que hacer nada.{s.estado === 'PRUEBA' ? ' El primer cobro es cuando termina la prueba.' : ''}</p>
+          {s.enlacePagoMercadoPago
+            ? <a className="btn btn-primary" href={s.enlacePagoMercadoPago} target="_blank" rel="noopener noreferrer">Activar débito automático</a>
+            : <p className="muted">{s.avisoDebito || 'El débito automático todavía no está disponible. Podés pagar por transferencia.'}</p>}
+        </div>
+        <div className="panel">
+          <h2>Pagar por transferencia</h2>
+          {hayTransferencia ? <>
+            <p>Transferí {money(s.precioMensual)} a:</p>
+            {t.alias && <p>Alias: <strong>{t.alias}</strong> <Copiar texto={t.alias} /></p>}
+            {t.cbu && <p>CVU/CBU: <strong>{t.cbu}</strong> <Copiar texto={t.cbu} /></p>}
+            {t.titular && <p>Titular: {t.titular}</p>}
+            {t.banco && <p>Banco: {t.banco}</p>}
+            <p className="muted">Después mandale el comprobante al administrador. Cuando lo registra, tu servicio se extiende un mes.</p>
+          </> : <p className="muted">El administrador todavía no cargó sus datos para transferencias.</p>}
+        </div>
+      </div>}
+      <div className="panel"><h2>Historial de pagos</h2><Table columns={['Fecha','Estado','Importe','Período hasta']} rows={(s.historialPagos || []).map(p => [date(p.fechaAprobacion || p.createdAt),p.estado === 'approved' ? 'Aprobado' : p.estado,money(p.monto),soloFecha(p.periodoFin)])} /></div>
+      <details className="panel"><summary>Pausar o cancelar el débito automático</summary>
+        <p className="muted">Pausar o cancelar bloquea nuevas operaciones del sistema.</p>
+        <div className="toolbar"><button className="btn btn-secondary" disabled={action.busy} onClick={()=>{if(confirm('Pausar la suscripción bloquea nuevas operaciones. ¿Continuar?'))action.run('/suscripciones/estado',{estado:'paused'});}}>Pausar suscripción</button><button className="btn btn-secondary" disabled={action.busy} onClick={()=>{if(confirm('¿Cancelar la suscripción y bloquear nuevas operaciones?'))action.run('/suscripciones/estado',{estado:'cancelled'});}}>Cancelar suscripción</button></div>
+      </details>
+    </>}</>;
+}
+
+// ---------- Panel del superadmin: negocios y suscripciones ----------
+const FILTROS = [['TODOS', 'Todos'], ['PRUEBA', 'En prueba'], ['ACTIVA', 'Al día'], ['TOLERANCIA', 'Para pagar'], ['SUSPENDIDA', 'Bloqueados'], ['CANCELADA', 'De baja']];
+const diasHasta = d => Math.ceil((new Date(d) - Date.now()) / 86400000);
+
+// Ventana emergente (dialog nativo: Esc y clic afuera la cierran).
+function Modal({ titulo, subtitulo, onClose, ancho, children }) {
+  const ref = useRef(null);
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  return <dialog ref={ref} className={`adm-modal${ancho ? ' adm-modal-ancho' : ''}`} onClose={onClose} onClick={e => { if (e.target === ref.current) ref.current.close(); }} aria-labelledby="adm-modal-titulo">
+    <header className="adm-modal-cabecera"><div><h2 id="adm-modal-titulo">{titulo}</h2>{subtitulo && <p>{subtitulo}</p>}</div><button type="button" className="adm-cerrar" aria-label="Cerrar" onClick={() => ref.current.close()}>×</button></header>
+    <div className="adm-modal-cuerpo">{children}</div>
+  </dialog>;
+}
+function PieModal({ busy, texto = 'Guardar', peligro, onCancel }) {
+  return <div className="adm-modal-pie"><button type="button" className="btn btn-secondary" onClick={onCancel}>Cancelar</button><button className={`btn ${peligro ? 'btn-danger' : 'btn-primary'}`} disabled={busy}>{busy ? 'Guardando…' : texto}</button></div>;
+}
+
+// Cuándo vence, en una línea corta y con color según la urgencia.
+function Vencimiento({ f }) {
+  const d = diasHasta(f.fechaVencimiento);
+  let detalle, clase = '';
+  if (f.estadoSuscripcion === 'CANCELADA') detalle = 'Dado de baja';
+  else if (f.estadoSuscripcion === 'TOLERANCIA') { detalle = `Se corta el ${date(f.fechaLimiteTolerancia)}`; clase = 'adm-urgente'; }
+  else if (f.estadoSuscripcion === 'SUSPENDIDA') { detalle = d <= 0 ? `Venció hace ${-d + 1 === 1 ? '1 día' : `${-d + 1} días`}` : 'Suspendido a mano'; clase = 'adm-urgente'; }
+  else if (d <= 0) { detalle = 'Vence hoy'; clase = 'adm-aviso'; }
+  else { detalle = d === 1 ? 'Queda 1 día' : `Quedan ${d} días`; if (d <= 3) clase = 'adm-aviso'; }
+  return <><span className="adm-principal">{soloFecha(f.fechaVencimiento)}</span><span className={`adm-secundario ${clase}`}>{detalle}</span></>;
+}
+
+function MenuMas({ f, abrir, reactivar, busy }) {
+  const [abierto, setAbierto] = useState(false); const ref = useRef(null);
+  useEffect(() => {
+    if (!abierto) return undefined;
+    const fuera = e => { if (!ref.current?.contains(e.target)) setAbierto(false); };
+    const esc = e => { if (e.key === 'Escape') setAbierto(false); };
+    document.addEventListener('mousedown', fuera); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', esc); };
+  }, [abierto]);
+  const bloqueado = ['SUSPENDIDA', 'CANCELADA'].includes(f.estadoSuscripcion);
+  const item = (texto, fn, clase = '') => <button type="button" role="menuitem" className={`adm-menu-item ${clase}`} onClick={() => { setAbierto(false); fn(); }}>{texto}</button>;
+  return <div className="adm-menu" ref={ref}>
+    <button type="button" className="btn btn-secondary btn-sm" aria-haspopup="menu" aria-expanded={abierto} aria-label={`Más acciones para ${f.nombre}`} disabled={busy} onClick={() => setAbierto(a => !a)}>Más ▾</button>
+    {abierto && <div className="adm-menu-lista" role="menu">
+      {bloqueado && item('Reactivar', reactivar, 'adm-destacado')}
+      {item('Cambiar plan o precio', () => abrir('plan', f))}
+      {f.estadoSuscripcion !== 'CANCELADA' && item(f.estadoSuscripcion === 'PRUEBA' ? 'Sumar días de prueba' : 'Otorgar días', () => abrir('dias', f))}
+      {item('Cambiar fecha de fin', () => abrir('fecha', f))}
+      {item('Cambiar rubro', () => abrir('rubro', f))}
+      <div className="adm-menu-separador" role="separator" />
+      {!bloqueado && item('Suspender', () => abrir('suspender', f), 'adm-peligro')}
+      {f.estadoSuscripcion !== 'CANCELADA' && item('Dar de baja', () => abrir('baja', f), 'adm-peligro')}
+    </div>}
+  </div>;
+}
+
+function ConfiguracionCobro({ config, action, cerrar }) {
+  const [planes, setPlanes] = useState(config.planes);
+  const t = config.transferencia || {};
+  const cambiar = (i, campo, valor) => setPlanes(ps => ps.map((p, j) => j === i ? { ...p, [campo]: valor } : p));
+  return <Modal titulo="Planes y cobro por transferencia" subtitulo="Precios por tamaño de local y tus datos para que los comercios te paguen." onClose={cerrar} ancho>
+    <ErrorMessage error={action.error} />
+    <form className="adm-modal-cuerpo" style={{ padding: 0 }} onSubmit={async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)); const r = await action.run('/superadmin/configuracion', { planes: planes.map(p => ({ nombre: p.nombre, precio: Number(p.precio) })), transferencia: { alias: f.alias, cbu: f.cbu, titular: f.titular, banco: f.banco } }, 'PUT'); if (r?.ok) cerrar(); }}>
+      <h3>Planes</h3>
+      {planes.map((p, i) => <div className="adm-plan-fila" key={i}>
+        <label>Nombre<input value={p.nombre} onChange={e => cambiar(i, 'nombre', e.target.value)} required maxLength="40" placeholder="Ej.: Mediano" /></label>
+        <label>Precio por mes<input type="number" min="1" value={p.precio} onChange={e => cambiar(i, 'precio', e.target.value)} required /></label>
+        <button type="button" className="btn btn-secondary" aria-label={`Quitar plan ${p.nombre}`} disabled={planes.length <= 1} onClick={() => setPlanes(ps => ps.filter((_, j) => j !== i))}>Quitar</button>
+      </div>)}
+      <div><button type="button" className="btn btn-secondary btn-sm" disabled={planes.length >= 10} onClick={() => setPlanes(ps => [...ps, { nombre: '', precio: '' }])}>+ Agregar plan</button></div>
+      <p className="adm-ayuda">Cambiar el precio de un plan <strong>no</strong> cambia lo que pagan los negocios que ya existen. A esos se les cambia desde <strong>Más → Cambiar plan o precio</strong>.</p>
+      <h3>Tus datos para transferencias</h3>
+      <div className="form-grid">
+        <Field name="alias" title="Alias" value={t.alias} placeholder="mi.alias.mp" />
+        <Field name="cbu" title="CVU o CBU" value={t.cbu} inputMode="numeric" placeholder="22 números" />
+        <Field name="titular" title="Titular" value={t.titular} />
+        <Field name="banco" title="Banco o billetera" value={t.banco} />
+      </div>
+      <PieModal busy={action.busy} onCancel={cerrar} texto="Guardar cambios" />
+    </form>
+  </Modal>;
+}
+
+function FormularioAlta({ planes, action, cerrar }) {
+  const [plan, setPlan] = useState(planes[0]?.nombre || 'Personalizado');
+  const [precio, setPrecio] = useState(planes[0]?.precio || 15000);
+  function elegirPlan(nombre) { setPlan(nombre); const p = planes.find(x => x.nombre === nombre); if (p) setPrecio(p.precio); }
+  function cambiarPrecio(valor) { setPrecio(valor); const p = planes.find(x => x.nombre === plan); if (p && Number(valor) !== Number(p.precio)) setPlan('Personalizado'); }
+  return <Modal titulo="Nuevo negocio" subtitulo="Se crea el negocio con su dueño y empieza la prueba." onClose={cerrar} ancho>
+    <ErrorMessage error={action.error} />
+    <form className="adm-modal-cuerpo" style={{ padding: 0 }} onSubmit={async e => { e.preventDefault(); const r = await action.run('/superadmin/forrajerias', { ...Object.fromEntries(new FormData(e.currentTarget)), plan, precioMensual: precio }); if (r?.ok) cerrar(); }}>
+      <h3>Negocio</h3>
+      <div className="form-grid">
+        <Field name="nombre" title="Nombre del negocio" required />
+        <label>Rubro<select name="rubro" defaultValue="forrajeria">{RUBROS.map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}</select></label>
+      </div>
+      <h3>Dueño</h3>
+      <div className="form-grid">
+        <Field name="duenoNombre" title="Nombre del dueño" required />
+        <Field name="duenoUsuario" title="Usuario del dueño" required autoComplete="off" />
+        <Field name="duenoPassword" title="Contraseña inicial" type="password" minLength="10" required autoComplete="new-password" />
+        <Field name="emailContacto" title="Correo de su Mercado Pago" type="email" placeholder="Para el débito automático" />
+      </div>
+      <h3>Suscripción</h3>
+      <div className="form-grid">
+        <label>Plan<select value={plan} onChange={e => elegirPlan(e.target.value)}>{planes.map(p => <option key={p.nombre} value={p.nombre}>{p.nombre} · {money(p.precio)}</option>)}<option value="Personalizado">Personalizado</option></select></label>
+        <label>Precio mensual (ARS)<input type="number" min="1" value={precio} onChange={e => cambiarPrecio(e.target.value)} required /></label>
+        <Field name="diasPrueba" title="Días de prueba (0 = sin prueba)" type="number" min="0" value="7" required />
+      </div>
+      <label className="adm-check"><input type="checkbox" name="cargarEjemplos" /> Cargar productos de ejemplo del rubro (para la prueba gratis)</label>
+      <p className="adm-ayuda">Durante la prueba no se cobra. Al terminar se cobra el precio mensual (débito automático o transferencia). Si no paga, <strong>a los 2 días se bloquea solo</strong>.</p>
+      <PieModal busy={action.busy} onCancel={cerrar} texto="Crear negocio" />
+    </form>
+  </Modal>;
+}
+
+// Ventana de la acción elegida para un negocio.
+function AccionNegocio({ accion, planes, action, cerrar }) {
+  const { tipo, negocio: f } = accion;
+  const base = `/superadmin/forrajerias/${f.id}`;
+  const [plan, setPlan] = useState(f.suscripcion?.planNombre || 'Personalizado');
+  const [precio, setPrecio] = useState(f.precioMensual);
+  async function enviar(e) {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.currentTarget));
+    const pedidos = {
+      pago: () => action.run(`${base}/pago-excepcional`, { monto: Number(d.monto), referencia: `${Date.now()}${d.referencia ? `-${d.referencia}` : ''}`.slice(0, 80), motivo: `${d.medio}${d.referencia ? ` (operación ${d.referencia})` : ''}${d.nota ? `: ${d.nota}` : ''}` }),
+      plan: () => action.run(`${base}/precio`, { nuevoPrecio: Number(precio), plan }, 'PUT'),
+      dias: () => action.run(`${base}/dias-adicionales`, { dias: Number(d.dias), motivo: d.motivo || 'Días otorgados desde el panel' }),
+      fecha: () => action.run(`${base}/vencimiento`, { fecha: d.fecha }, 'PUT'),
+      rubro: () => action.run(`${base}/rubro`, { rubro: d.rubro }, 'PUT'),
+      suspender: () => action.run(`${base}/estado`, { nuevoEstado: 'SUSPENDIDA', motivo: d.motivo || 'Suspensión desde el panel de administración' }, 'PUT'),
+      baja: () => action.run(`${base}/baja`, { motivo: d.motivo || '' })
+    };
+    const r = await pedidos[tipo]();
+    if (r?.ok) cerrar();
+  }
+  const titulos = { pago: 'Registrar pago', plan: 'Cambiar plan o precio', dias: f.estadoSuscripcion === 'PRUEBA' ? 'Sumar días de prueba' : 'Otorgar días', fecha: 'Cambiar fecha de fin', rubro: 'Cambiar rubro', suspender: 'Suspender negocio', baja: 'Dar de baja' };
+  const botones = { pago: 'Registrar pago', suspender: 'Suspender', baja: 'Dar de baja' };
+  return <Modal titulo={titulos[tipo]} subtitulo={`${f.nombre} · ${f.suscripcion?.planNombre || 'Sin plan'} · ${money(f.precioMensual)} / mes`} onClose={cerrar}>
+    <ErrorMessage error={action.error} />
+    <form className="adm-modal-cuerpo" style={{ padding: 0 }} onSubmit={enviar}>
+      {tipo === 'pago' && <><div className="form-grid">
+        <Field name="monto" title="Importe recibido (ARS)" type="number" min="1" step="0.01" value={f.precioMensual} required />
+        <label>Cómo pagó<select name="medio" defaultValue="Transferencia"><option>Transferencia</option><option>Efectivo</option><option>Mercado Pago</option><option>Otro</option></select></label>
+        <Field name="referencia" title="N.º de operación (opcional)" maxLength="40" />
+        <Field name="nota" title="Nota (opcional)" maxLength="120" />
+      </div><p className="adm-ayuda">Pagado hasta hoy: <strong>{soloFecha(f.fechaVencimiento)}</strong>. Se le suma <strong>un mes</strong> (desde esa fecha o desde hoy si ya venció) y se habilita si estaba bloqueado.</p></>}
+      {tipo === 'plan' && <><div className="form-grid">
+        <label>Plan<select value={plan} onChange={e => { setPlan(e.target.value); const p = planes.find(x => x.nombre === e.target.value); if (p) setPrecio(p.precio); }}>{planes.map(p => <option key={p.nombre} value={p.nombre}>{p.nombre} · {money(p.precio)}</option>)}<option value="Personalizado">Personalizado</option>{!planes.some(p => p.nombre === plan) && plan !== 'Personalizado' && <option value={plan}>{plan}</option>}</select></label>
+        <label>Precio mensual (ARS)<input type="number" min="1" value={precio} onChange={e => setPrecio(e.target.value)} required /></label>
+      </div><p className="adm-ayuda">Si tiene débito automático, Mercado Pago cobra el precio nuevo desde el próximo mes.</p></>}
+      {tipo === 'dias' && <><div className="form-grid">
+        <Field name="dias" title="Días a sumar" type="number" min="1" max="3650" value="7" required />
+        <Field name="motivo" title="Motivo (opcional)" maxLength="120" />
+      </div><p className="adm-ayuda">{f.estadoSuscripcion === 'PRUEBA' ? 'Está en prueba: los días se suman a la prueba.' : 'Los días se suman a su fecha de fin y queda al día.'}</p></>}
+      {tipo === 'fecha' && <><div className="form-grid">
+        <Field name="fecha" title="Pagado hasta (inclusive)" type="date" value={fechaInput(f.fechaVencimiento)} required />
+      </div><p className="adm-ayuda">Si ponés una fecha pasada, entra en los 2 días para pagar o se bloquea.</p></>}
+      {tipo === 'rubro' && <><label>Rubro<select name="rubro" defaultValue={f.rubro || 'forrajeria'}>{RUBROS.map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}</select></label>
+        <p className="adm-ayuda">Solo cambia sugerencias y ejemplos. No toca productos ni ventas. Ahora: <strong>{nombreRubro(f.rubro)}</strong>.</p></>}
+      {tipo === 'suspender' && <><p className="adm-ayuda">Se <strong>bloquea en el momento</strong>: puede ver su historial y cerrar la caja, pero no vender. Lo volvés a habilitar con <strong>Más → Reactivar</strong>.</p>
+        <Field name="motivo" title="Motivo (opcional)" maxLength="200" /></>}
+      {tipo === 'baja' && <><p className="adm-ayuda">Se <strong>bloquea en el momento</strong> y se <strong>cancela su débito automático</strong> para que no se le siga cobrando. Sus datos no se borran.</p>
+        <Field name="motivo" title="Motivo (opcional)" maxLength="200" /></>}
+      <PieModal busy={action.busy} onCancel={cerrar} texto={botones[tipo]} peligro={tipo === 'suspender' || tipo === 'baja'} />
+    </form>
+  </Modal>;
+}
+
+export function AdminPage() {
+  const lista = useData('/superadmin/forrajerias');
+  const config = useData('/superadmin/configuracion');
+  const resumen = useData('/superadmin/dashboard');
+  const historial = useData('/superadmin/auditoria');
+  const recargar = async () => { await Promise.all([lista.load(), resumen.load(), historial.load()]); };
+  const action = useAction(recargar);
+  const accionConfig = useAction(config.load);
+  const planes = config.data?.planes || [{ nombre: 'Chico', precio: 15000 }, { nombre: 'Grande', precio: 25000 }];
+  const [ventana, setVentana] = useState(null);
+  const [filtro, setFiltro] = useState('TODOS');
+  const [busqueda, setBusqueda] = useState('');
+  const [aviso, setAviso] = useState(null);
+
+  // Aviso flotante con el resultado de cada acción.
+  useEffect(() => { const texto = action.success || accionConfig.success; if (texto) setAviso({ texto }); }, [action.success, accionConfig.success]);
+  useEffect(() => { if (!ventana && action.error) setAviso({ texto: action.error, error: true }); }, [action.error]);
+  useEffect(() => { if (!aviso) return undefined; const t = setTimeout(() => setAviso(null), 4500); return () => clearTimeout(t); }, [aviso]);
+
+  const abrir = (tipo, negocio = null) => { action.limpiar(); accionConfig.limpiar(); setVentana({ tipo, negocio }); };
+  const cerrar = () => setVentana(null);
+  const negocios = lista.data?.forrajerias || [];
+  const cuenta = estado => negocios.filter(f => f.estadoSuscripcion === estado).length;
+  const texto = busqueda.trim().toLowerCase();
+  const visibles = negocios.filter(f => (filtro === 'TODOS' || f.estadoSuscripcion === filtro) && (!texto || [f.nombre, f.suscripcion?.planNombre, nombreRubro(f.rubro)].some(v => String(v || '').toLowerCase().includes(texto))));
+  const kpis = [['TODOS', 'Clientes', negocios.length], ['PRUEBA', 'En prueba', cuenta('PRUEBA')], ['ACTIVA', 'Al día', cuenta('ACTIVA')], ['TOLERANCIA', 'Para pagar', cuenta('TOLERANCIA')], ['SUSPENDIDA', 'Bloqueados', cuenta('SUSPENDIDA')], ['CANCELADA', 'De baja', cuenta('CANCELADA')]];
+
+  return <div className="adm">
+    <div className="adm-cabecera">
+      <div><h1>Administración de negocios</h1><p className="muted">Clientes, suscripciones mensuales y acceso al sistema.</p></div>
+      <div className="adm-cabecera-acciones">
+        <button className="btn btn-secondary" onClick={() => abrir('config')} disabled={!config.data}>⚙ Planes y cobro</button>
+        <button className="btn btn-primary" onClick={() => abrir('alta')}>+ Nuevo negocio</button>
+      </div>
+    </div>
+    <ErrorMessage error={lista.error || config.error} />
+
+    <div className="adm-kpis">
+      {kpis.map(([estado, titulo, n]) => <button type="button" key={estado} className="adm-kpi" aria-pressed={filtro === estado} onClick={() => setFiltro(estado)}><span>{estado !== 'TODOS' && <i className={`adm-punto adm-punto-${estado.toLowerCase()}`} />}{titulo}</span><strong>{n}</strong></button>)}
+      <div className="adm-kpi adm-kpi-cobrado"><span>Cobrado</span><strong>{money(resumen.data?.metricas?.totalCobrado)}</strong></div>
+    </div>
+
+    <section className="adm-lista" aria-label="Negocios">
+      <div className="adm-barra">
+        <label className="adm-buscar"><span className="sr-only" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Buscar negocio</span><input type="search" placeholder="Buscar por nombre, plan o rubro…" value={busqueda} onChange={e => setBusqueda(e.target.value)} /></label>
+        <div className="adm-filtros" role="group" aria-label="Filtrar por estado">
+          {FILTROS.map(([estado, nombre]) => <button type="button" key={estado} className="adm-filtro" aria-pressed={filtro === estado} onClick={() => setFiltro(estado)}>{nombre}<small>{estado === 'TODOS' ? negocios.length : cuenta(estado)}</small></button>)}
+        </div>
+      </div>
+      {visibles.length ? <table className="adm-tabla">
+        <thead><tr><th>Negocio</th><th>Plan</th><th>Estado</th><th>Pagado hasta</th><th className="adm-col-acciones"><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Acciones</span></th></tr></thead>
+        <tbody>{visibles.map(f => <tr key={f.id} className={f.estadoSuscripcion === 'CANCELADA' ? 'adm-fila-baja' : ''}>
+          <td data-label="Negocio"><span className="adm-principal">{f.nombre}</span><span className="adm-secundario">{nombreRubro(f.rubro)} · desde {soloFecha(f.fechaInicio)}</span></td>
+          <td data-label="Plan"><span className="adm-principal">{f.suscripcion?.planNombre || '—'}</span><span className="adm-secundario">{money(f.precioMensual)} / mes</span></td>
+          <td data-label="Estado"><EstadoSuscripcion estado={f.estadoSuscripcion} /></td>
+          <td data-label="Pagado hasta"><Vencimiento f={f} /></td>
+          <td className="adm-col-acciones"><div className="adm-acciones">
+            <button className="btn btn-primary btn-sm" disabled={action.busy} onClick={() => abrir('pago', f)}>Registrar pago</button>
+            <MenuMas f={f} busy={action.busy} abrir={abrir} reactivar={() => action.run(`/superadmin/forrajerias/${f.id}/reactivar`, {})} />
+          </div></td>
+        </tr>)}</tbody>
+      </table> : <p className="adm-vacio">{negocios.length ? 'No hay negocios con ese filtro.' : <>Todavía no hay negocios. Creá el primero con <strong>+ Nuevo negocio</strong>.</>}</p>}
+    </section>
+
+    <details className="adm-plegable"><summary><span>Pagos recientes<small>{(resumen.data?.pagosRecientes || []).length} registrados</small></span></summary>
+      <Table columns={['Cliente', 'Fecha', 'Estado', 'Importe']} rows={(resumen.data?.pagosRecientes || []).map(p => [p.forrajeria?.nombre, date(p.createdAt), p.estado === 'approved' ? 'Aprobado' : p.estado, money(p.monto)])} />
+    </details>
+    <details className="adm-plegable"><summary><span>Auditoría administrativa<small>últimos movimientos</small></span></summary>
+      <Table columns={['Fecha', 'Negocio', 'Acción', 'Detalle']} rows={(historial.data?.auditoria || []).map(a => [date(a.createdAt), negocios.find(f => f.id === a.forrajeriaId)?.nombre || a.forrajeriaId || '—', a.accion, a.detalles])} />
+    </details>
+
+    {ventana?.tipo === 'alta' && <FormularioAlta planes={planes} action={action} cerrar={cerrar} />}
+    {ventana?.tipo === 'config' && config.data && <ConfiguracionCobro config={config.data} action={accionConfig} cerrar={cerrar} />}
+    {ventana?.negocio && <AccionNegocio key={`${ventana.tipo}-${ventana.negocio.id}`} accion={ventana} planes={planes} action={action} cerrar={cerrar} />}
+    {aviso && <div className={`adm-toast${aviso.error ? ' adm-toast-error' : ''}`} role={aviso.error ? 'alert' : 'status'}>{aviso.texto}</div>}
+  </div>;
+}
+
+export {default as ProveedoresPage} from './ProveedoresPage';
+
+export function UsuariosPage() {
+  const {data,error,load}=useData('/usuarios'); const action=useAction(load);
+  return <><h1>Equipo de trabajo</h1><p>Acceso de vendedores a tu negocio.</p><ErrorMessage error={error}/><Status action={action}/><form className="panel" onSubmit={e=>{e.preventDefault();action.run('/usuarios/vendedores',Object.fromEntries(new FormData(e.currentTarget)));}}><h2>Crear vendedor</h2><div className="form-grid"><Field name="nombre" title="Nombre" required/><Field name="usuario" title="Usuario" required/><Field name="password" title="Contraseña inicial" type="password" minLength="10" required/><Field name="email" title="Correo" type="email"/></div><div className="toolbar"><button className="btn btn-primary" disabled={action.busy}>Crear vendedor</button></div></form><div className="panel"><Table columns={['Nombre','Usuario','Rol','Estado','']} rows={(data?.usuarios||[]).map(u=>[u.nombre,u.usuario,u.rol,u.activo?'Activo':'Desactivado',u.rol==='vendedor'?<button className="btn btn-secondary" disabled={action.busy} onClick={()=>action.run(`/usuarios/${u.id}/estado`,{activo:!u.activo},'PUT')}>{u.activo?'Desactivar':'Activar'}</button>:''])}/></div></>;
+}
+
+export {default as ReportesPage} from './ReportesPage';

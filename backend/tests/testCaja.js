@@ -1,0 +1,106 @@
+const assert=require('node:assert/strict');
+const memoria=require('./helpers/cajaMemoria')();
+const {models:M,app,token}=memoria;
+const caja=require('../src/services/cajaService'),ventas=require('../src/services/ventaComercialService');
+async function preparar(){
+  const vigencia={activa:true,fechaVencimiento:new Date(Date.now()+86400000),fechaLimiteTolerancia:new Date(Date.now()+86400000*3)};
+  const t=await M.Forrajeria.create({nombre:'Prueba Caja A',estadoSuscripcion:'ACTIVA',...vigencia});
+  const b=await M.Forrajeria.create({nombre:'Prueba Caja B',estadoSuscripcion:'ACTIVA',...vigencia});
+  const user=(tenant,nombre,rol)=>M.Usuario.create({forrajeriaId:tenant,nombre,usuario:nombre,rol,activo:true,passwordHash:'prueba'});
+  const owner=await user(t.id,'Dueño','dueño'),seller=await user(t.id,'María','vendedor'),absent=await user(t.id,'Sin participación','vendedor'),other=await user(b.id,'Ajeno','dueño');
+  const p=await M.Producto.create({forrajeriaId:t.id,nombre:'Alimento prueba',codigo:'CAJA-TEST',stock:'100.000',costo:'100.0000',precioVenta:'5000.00',activo:true,permiteDecimal:false,controlEnvases:false,unidadBase:'unidad',unidadVenta:'unidad'});
+  const pr=await M.PresentacionProducto.create({forrajeriaId:t.id,productoId:p.id,nombre:'Unidad',factor:'1.000',precioVenta:'5000.00',esBase:true,activo:true,permiteDecimal:false});
+  const body=(cantidad,medioPago='efectivo',extra={})=>({detalles:[{productoId:p.id,presentacionId:pr.id,cantidad}],medioPago,...extra});
+  return {t,b,owner,seller,absent,other,p,pr,body};
+}
+async function main(){
+  const f=await preparar(),{t,owner,seller,absent,other,p,body}=f;
+  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+  const base=`http://127.0.0.1:${server.address().port}/api`;
+  const req=async(path,user=seller,data)=>{const r=await fetch(base+path,{method:data?'POST':'GET',headers:{Authorization:`Bearer ${token(user)}`,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});return {status:r.status,...await r.json()};};
+  try{
+    assert.equal((await req('/ventas',seller,body(1))).status,400);
+    assert.equal((await M.Producto.findByPk(p.id)).stock,'100.000');
+    const openings=await Promise.all([req('/cajas/abrir',seller,{saldoInicial:'20000.00'}),req('/cajas/abrir',seller,{saldoInicial:'20000.00'})]);
+    assert.equal(openings.filter(r=>r.ok).length,1);
+    let current=(await req('/cajas/actual')).caja,id=current.id;
+    const cash=await req('/ventas',seller,body(3));assert.equal(cash.status,201);
+    assert.equal((await req('/ventas',seller,body(2,'transferencia'))).status,201);
+    assert.equal((await req(`/cajas/${id}/movimiento`,seller,{medioPago:'efectivo',tipo:'ingreso',monto:'5000',motivo:'Cambio'})).ok,true);
+    assert.equal((await req(`/cajas/${id}/movimiento`,seller,{medioPago:'efectivo',tipo:'egreso',monto:'3000',motivo:'Flete'})).ok,true);
+    current=(await req('/cajas/actual')).caja;
+    assert.equal(current.resumen.totalVendido,'25000.00');assert.equal(current.resumen.ventasTransferencia,'10000.00');assert.equal(current.saldoFinalEsperado,'37000.00');
+    const events=await req(`/cajas/${id}`);assert.equal(events.movimientos.total,4);assert.ok(events.movimientos.registros.some(m=>m.medioPago==='transferencia'&&Number(m.efectoEfectivo)===0));
+    assert.ok(events.movimientos.registros.every(m=>m.responsable==='María'));
+    assert.ok(!/ganancia|costoUnitario|totalCosto|margen/.test(JSON.stringify(events)));
+    assert.equal((await req(`/cajas/${id}/movimiento`,seller,{medioPago:'efectivo',tipo:'egreso',monto:'1.001',motivo:'Inválido'})).status,400);
+    assert.equal((await req(`/cajas/${id}/movimiento`,seller,{medioPago:'efectivo',tipo:'egreso',monto:1,motivo:'   '})).status,400);
+    assert.equal((await req(`/cajas/${id}`,other)).status,404);
+    assert.equal((await req(`/cajas/${id}/movimiento`,other,{medioPago:'efectivo',tipo:'ingreso',monto:1,motivo:'Ajeno'})).status,400);
+    assert.equal((await req('/ventas',seller,body(1,'mixto'))).status,400);
+    const closes=await Promise.all([req(`/cajas/${id}/cerrar`,seller,{saldoFinalReal:'36000',esperadoConfirmado:'37000'}),req(`/cajas/${id}/cerrar`,seller,{saldoFinalReal:'36000',esperadoConfirmado:'37000'})]);
+    assert.equal(closes.filter(r=>r.ok).length,1);
+    const closed=(await req(`/cajas/${id}`)).caja;
+    assert.equal(closed.estado,'cerrada');assert.equal(closed.diferencia,'-1000.00');assert.equal(closed.usuarioCierre.nombre,'María');
+    assert.equal((await req('/cajas/historial')).cajas.length,1);
+    assert.equal((await req('/cajas/historial',absent)).total,0);
+    assert.equal((await req(`/cajas/${id}`,absent)).status,404);
+    assert.equal((await req('/cajas/historial',owner)).total,1);
+    await assert.rejects(ventas.anular(t.id,owner,cash.venta.id,{motivo:'Tarde'}),/cerrada/);
+    const admin=await M.Usuario.create({nombre:'Admin',usuario:'admin',rol:'superadmin',activo:true});
+    const adminRes=await fetch(base+`/cajas/${id}`,{headers:{Authorization:`Bearer ${token(admin)}`,'x-forrajeria-id':String(t.id)}});
+    assert.equal(adminRes.status,200);
+    console.log('OK recorrido: 25.000 vendidos, 10.000 por transferencia, 37.000 esperados, cierre 36.000, diferencia -1.000; permisos, responsables y aislamiento.');
+
+    const next=await caja.abrir(t.id,seller,{saldoInicial:0});
+    const v=await ventas.crear(t.id,seller,body(1));
+    await ventas.anular(t.id,owner,v.id,{motivo:'Devolución completa'});
+    assert.equal((await caja.actual(t.id,seller)).caja.saldoFinalEsperado,'0.00');
+    assert.equal((await caja.detalle(t.id,seller,next.id)).movimientos.total,2);
+    const transfer=await ventas.crear(t.id,seller,body(1,'transferencia'));
+    await ventas.anular(t.id,owner,transfer.id,{motivo:'Transferencia reintegrada'});
+    assert.equal((await caja.actual(t.id,seller)).caja.resumen.totalVendido,'0.00');
+    // Se permite un saldo esperado negativo por egresos; la aritmética sigue siendo exacta al vender.
+    await caja.movimiento(t.id,seller,next.id,{medioPago:'efectivo',tipo:'egreso',monto:'0.30',motivo:'Redondeo'});
+    await caja.movimiento(t.id,seller,next.id,{medioPago:'efectivo',tipo:'ingreso',monto:'0.10',motivo:'Cambio'});
+    await caja.movimiento(t.id,seller,next.id,{medioPago:'efectivo',tipo:'ingreso',monto:'0.20',motivo:'Cambio'});
+    assert.equal((await caja.actual(t.id,seller)).caja.saldoFinalEsperado,'0.00');
+    await assert.rejects(caja.cerrar(t.id,seller,next.id,{saldoFinalReal:0,esperadoConfirmado:1}),/cambió/);
+    const race=await Promise.allSettled([ventas.crear(t.id,seller,body(1)),caja.cerrar(t.id,seller,next.id,{saldoFinalReal:0,esperadoConfirmado:0})]);
+    assert.equal(race[0].status,'fulfilled');assert.equal(race[1].status,'rejected');
+    assert.equal((await caja.actual(t.id,seller)).caja.saldoFinalEsperado,'5000.00');
+    const resumenViejo={totalVentasEfectivo:'5000.00',totalVentasDigital:'0.00',totalIngresos:'0.30',totalEgresos:'0.30'};
+    const nuevaTransfer=await ventas.crear(t.id,seller,body(1,'transferencia'));
+    await assert.rejects(caja.cerrar(t.id,seller,next.id,{saldoFinalReal:5000,esperadoConfirmado:5000,resumenConfirmado:resumenViejo}),/movimientos cambiaron/);
+    await ventas.anular(t.id,owner,nuevaTransfer.id,{motivo:'Reintegro'});
+    console.log('OK anulaciones y devoluciones completas, precisión decimal y cierre con saldo desactualizado. Concurrencia serializada por el adaptador (no prueba los bloqueos de MySQL).');
+
+    const auth=await req('/auth/licencia-offline');assert.equal(auth.ok,true);
+    const offline=body(1,'efectivo',{cajaId:next.id,offlineUuid:'test-offline',fechaOffline:new Date(Date.now()+10).toISOString()});
+    const sync=()=>req('/ventas/sincronizar-offline',seller,{tokenOffline:auth.autorizacion.tokenOffline,ventas:[offline]});
+    assert.equal((await sync()).resultados[0].status,'sincronizado');
+    await caja.cerrar(t.id,seller,next.id,{saldoFinalReal:10000,esperadoConfirmado:10000});
+    assert.equal((await sync()).resultados[0].status,'ya_existia');
+    await caja.abrir(t.id,seller,{saldoInicial:0});
+    offline.offlineUuid='test-conflicto';assert.equal((await sync()).resultados[0].status,'error');
+    delete offline.cajaId;assert.equal((await sync()).resultados[0].status,'error');
+    assert.equal((await caja.actual(t.id,seller)).caja.saldoFinalEsperado,'0.00');
+    const ultima=(await caja.actual(t.id,seller)).caja;
+    await caja.cerrar(t.id,seller,ultima.id,{saldoFinalReal:0,esperadoConfirmado:0});
+    const stockAntes=(await M.Producto.findByPk(p.id)).stock;
+    await assert.rejects(ventas.crear(t.id,seller,body(1)),/abrir la caja/);
+    assert.equal((await M.Producto.findByPk(p.id)).stock,stockAntes);
+    const paginada=await caja.abrir(t.id,owner,{saldoInicial:0});
+    for(let i=0;i<23;i++)await caja.movimiento(t.id,seller,paginada.id,{medioPago:'efectivo',tipo:'ingreso',monto:'0.01',motivo:'Paginación'});
+    const segunda=await caja.detalle(t.id,seller,paginada.id,2);
+    assert.equal(segunda.movimientos.total,23);assert.equal(segunda.movimientos.registros.length,3);
+    await caja.cerrar(t.id,owner,paginada.id,{saldoFinalReal:'0.23',esperadoConfirmado:'0.23'});
+    assert.ok((await caja.historial(t.id,seller)).cajas.some(c=>c.id===paginada.id),'Participación por movimientos, aunque abrió y cerró otro usuario');
+    for(let i=0;i<52;i++)await M.Caja.create({forrajeriaId:t.id,usuarioIdApertura:owner.id,estado:'cerrada',fechaApertura:new Date(),fechaCierre:new Date()});
+    const older=await caja.historial(t.id,owner,6);assert.ok(older.total>50);assert.ok(older.cajas.some(c=>c.id===id));
+    assert.equal((await req('/cajas/historial?pagina=-1')).status,400);
+    console.log('OK offline: turno de origen, deduplicación incluso tras cerrar, conflicto conservado y sin reasignación; historial accesible después del registro 50 y movimientos paginados. Superadmin y participación por movimientos verificados.');
+  }finally{await new Promise(r=>server.close(r));memoria.sqlite.close();}
+}
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1;});
+module.exports={preparar,memoria};

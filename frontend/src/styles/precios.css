@@ -1,0 +1,97 @@
+/* Actualizar precios: mismo estilo verde que Promociones y Ventas */
+.precios { --pc-verde: #166534; --pc-borde: #dfe7e2; padding-bottom: 80px; }
+.precios h1 { margin-bottom: 4px; }
+.precios-config { display: flex; flex-direction: column; gap: 14px; }
+.precios-proveedor { display: flex; flex-direction: column; gap: 4px; max-width: 460px; font-weight: 700; color: #334155; }
+.precios-proveedor span { display: inline-flex; align-items: center; gap: 6px; }
+.precios-proveedor select { min-height: 42px; font-size: 15px; }
+.precios-operaciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.precios-operaciones button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; border: 2px solid var(--pc-borde); border-radius: 12px; background: #fff; color: #1e293b; text-align: left; cursor: pointer; }
+.precios-operaciones button small { color: #64748b; font-size: 12px; line-height: 1.35; }
+.precios-operaciones button.activa { border-color: var(--pc-verde); background: #f0fdf4; box-shadow: 0 0 0 3px rgba(22, 101, 52, 0.12); }
+.precios-operaciones button.activa strong { color: var(--pc-verde); }
+.precios-campos { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.precios-campos label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #475569; }
+.precios-campos select, .precios-campos input { min-height: 40px; }
+.precios-pct { display: inline-flex; align-items: center; gap: 4px; }
+.precios-pct input { width: 110px; font-size: 18px; font-weight: 800; text-align: right; }
+.precios-pct b { font-size: 18px; color: var(--pc-verde); }
+.precios-motivo { flex: 1 1 220px; }
+.precios-error { margin: 0; color: #b91c1c; font-size: 13px; }
+.precios-lista-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
+.precios-lista-cabecera h2 { flex: 1 1 auto; margin: 0; font-size: 18px; }
+.precios-lista-cabecera h2 small { color: #64748b; font-weight: 600; }
+.precios-buscar { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--pc-borde); border-radius: 10px; background: #fff; color: #64748b; }
+.precios-buscar input { min-height: 38px; border: 0; outline: none; background: transparent; min-width: 180px; }
+.precios-todos { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid #bbf7d0; border-radius: 10px; background: #f0fdf4; color: var(--pc-verde); font-weight: 800; cursor: pointer; }
+.precios-todos input, .precios-item-titulo input { width: 18px; height: 18px; accent-color: var(--pc-verde); }
+.precios-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 10px; }
+.precios-item { min-width: 0; padding: 10px 12px; border: 1px solid var(--pc-borde); border-radius: 12px; background: #fff; }
+.precios-item.marcado { border-color: #22c55e; background: #f7fef9; box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.15); }
+.precios-item-titulo { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.precios-item-titulo span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.precios-item-titulo strong { color: #0f172a; overflow-wrap: anywhere; }
+.precios-item-titulo small { color: #64748b; font-size: 12px; }
+.precios-aviso { display: inline-flex; align-items: center; gap: 4px; color: #b45309; font-size: 12px; font-style: normal; font-weight: 700; white-space: nowrap; }
+.precios-pres { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 13px; }
+.precios-pres th { padding: 4px 6px; border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 11px; font-weight: 700; text-align: right; text-transform: uppercase; }
+.precios-pres th:first-child, .precios-pres td:first-child { text-align: left; }
+.precios-pres td { padding: 5px 6px; border-bottom: 1px solid #f1f5f9; text-align: right; white-space: nowrap; }
+.precios-pres td.sube { color: #15803d; font-weight: 800; }
+.precios-pres td.baja { color: #b91c1c; font-weight: 800; }
+.precios-pres td small { font-weight: 600; }
+.precios-pie { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; margin-top: 12px; padding: 10px 14px; border: 1px solid var(--pc-borde); border-radius: 12px; background: rgba(255, 255, 255, 0.97); box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08); }
+.precios-pie > span:first-child { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: #334155; }
+.precios-pie .btn { min-height: 44px; }
+.precios-modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.55); }
+.precios-modal-caja { width: min(480px, 100%); padding: 20px; border-radius: 14px; background: #fff; }
+.precios-modal-caja h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--pc-verde); }
+.precios-modal-caja ul { margin: 8px 0 16px; padding-left: 20px; color: #475569; font-size: 14px; }
+.precios-modal-acciones { display: flex; justify-content: flex-end; gap: 10px; }
+@media (max-width: 700px) {
+  .precios-operaciones { grid-template-columns: 1fr; }
+  .precios-lista { grid-template-columns: minmax(0, 1fr); }
+  .precios-item { padding: 10px 8px; }
+  .precios-pres thead { display: none; }
+  .precios-pres, .precios-pres tbody { display: block; }
+  .precios-pres tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 8px; padding: 7px 0; border-bottom: 1px solid #f1f5f9; }
+  .precios-pres td { display: flex; flex-direction: column; padding: 0; border: 0; text-align: left; white-space: nowrap; }
+  .precios-pres td:first-child { grid-column: 1 / -1; font-weight: 700; color: #0f172a; white-space: normal; }
+  .precios-pres td:not(:first-child)::before { content: attr(data-label); color: #64748b; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+  .precios-pres td small { display: block; }
+  .precios-buscar { flex: 1 1 100%; }
+  .precios-buscar input { min-width: 0; width: 100%; }
+  .precios-todos { flex: 1 1 100%; justify-content: center; }
+  .precios-pct input { width: 90px; }
+  .precios-pie { justify-content: stretch; }
+  .precios-pie > span:first-child { margin-right: 0; }
+  .precios-pie .btn { flex: 1 1 100%; }
+  .precios-pres { font-size: 13px; }
+}
+
+/* % distinto por tipo: envase cerrado / suelto / por unidad */
+.precios-modo-pct { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--pc-borde); border-radius: 12px; background: #f1f5f4; align-self: flex-start; }
+.precios-modo-pct button { padding: 8px 14px; border: 0; border-radius: 9px; background: transparent; color: #334155; font-weight: 700; cursor: pointer; }
+.precios-modo-pct button.activa { background: var(--pc-verde); color: #fff; }
+.precios-tipos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.precios-tipo { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--pc-borde); border-radius: 12px; background: #fafcfb; }
+.precios-tipo strong { color: #0f172a; }
+.precios-tipo small { color: #64748b; font-size: 12px; }
+.precios-tipo .precios-pct { margin-top: 4px; }
+.precios-tipo .precios-pct input { width: 100%; max-width: 140px; min-height: 40px; }
+.precios-tipo-cerrado { border-left: 4px solid #2563eb; }
+.precios-tipo-suelto { border-left: 4px solid #16a34a; }
+.precios-tipo-unidad { border-left: 4px solid #9333ea; }
+.precios-ayuda { margin: 0; font-size: 13px; }
+.precios-grupo { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-style: normal; font-weight: 800; vertical-align: middle; }
+.precios-grupo-cerrado { background: #dbeafe; color: #1d4ed8; }
+.precios-grupo-suelto { background: #dcfce7; color: #15803d; }
+.precios-grupo-unidad { background: #f3e8ff; color: #7e22ce; }
+@media (max-width: 700px) {
+  .precios-tipos { grid-template-columns: minmax(0, 1fr); }
+  .precios-modo-pct { display: flex; }
+  .precios-modo-pct button { flex: 1 1 0; }
+}
+.precios-pres td:first-child { white-space: normal; overflow-wrap: anywhere; }
+.precios-pres td small { display: block; }
+.precios-grupo { margin-left: 4px; }

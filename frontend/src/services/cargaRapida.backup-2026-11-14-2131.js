@@ -1,0 +1,490 @@
+// Carga rápida de facturas, remitos y listas de precios.
+// Lógica pura (sin red ni React): reconoce cada renglón con las mismas reglas que la carga
+// detallada, calcula el precio de cada presentación con su propio % y arma exactamente lo que
+// ya aceptan los endpoints existentes (/remitos-ia/:id PUT, /confirmar y /actualizar-precios).
+// El servidor vuelve a validar y recalcular todo.
+
+import { calcularPrecio } from './precioPorcentaje.js';
+import {
+  buscarCoincidencias,
+  coincidenciaInequivoca,
+  interpretarCompra,
+  normalizar
+} from './remitoInterpretacion.js';
+import { altaAutomatica, altaConUnidad } from './plantillasProducto.js';
+
+export const PASOS_REDONDEO = [0, 10, 50, 100, 500, 1000];
+export const UMBRAL_POR_DEFECTO = 5;
+
+const redondear = (n, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
+
+/** Número escrito por el usuario: "41.500", "41500", "3,5", "$ 1.680,50". */
+export function leerNumero(valor) {
+  if (valor === null || valor === undefined) return null;
+  if (typeof valor === 'number') return Number.isFinite(valor) ? valor : null;
+  let t = String(valor).replace(/[$\s%]/g, '');
+  if (!t) return null;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+export const unidadDe = p => {
+  const u = normalizar(p?.unidadBase || p?.unidadVenta || 'unidad');
+  if (/^(l|lt|lts|litros?)$/.test(u)) return 'litro';
+  if (/^(kg|kgs|kilos?)$/.test(u)) return 'kg';
+  if (/^(m|mts|metros?)$/.test(u)) return 'metro';
+  return 'unidad';
+};
+
+const activas = p => (p?.presentaciones || []).filter(pr => pr.activo !== false && Number(pr.factor) > 0);
+
+/**
+ * Grupo para "Cambiar el % a todos":
+ * - cerrado: bolsa, tacho, bidón o pack que se vende cerrado.
+ * - suelto: kilo, litro, metro o medidas sueltas (1/2 L, 2 L…).
+ * - unidad: productos por unidad, incluida la unidad que sale de un pack.
+ */
+export function grupoPresentacion(producto, presentacion) {
+  const factor = Number(presentacion.factor);
+  if (unidadDe(producto) === 'unidad') return factor > 1 ? 'cerrado' : 'unidad';
+  return presentacion.requiereCerrado ? 'cerrado' : 'suelto';
+}
+
+/** Cómo se vende el producto, en pocas palabras. */
+export function comoSeVende(producto) {
+  const prs = activas(producto).sort((a, b) => Number(b.factor) - Number(a.factor));
+  if (prs.length > 1) return prs.map(pr => pr.nombre).join(' · ');
+  const unidad = unidadDe(producto);
+  if (unidad === 'kg') return 'Por peso (kilo)';
+  if (unidad === 'litro') return 'Por litro';
+  if (unidad === 'metro') return 'Por metro';
+  return 'Por unidad';
+}
+
+const unidadCorta = { kg: 'kg', litro: 'L', metro: 'm', unidad: 'u.' };
+
+/** Costo por unidad base con la misma precisión que el servidor (4 decimales). */
+const costoBaseDe = (costoCompra, factor) => (costoCompra > 0 && factor > 0 ? redondear(costoCompra / factor, 4) : null);
+
+/** Precio con el mismo cálculo que el servidor (recargo sobre costo + redondeo). */
+export function precioConPct(costoPresentacion, pct, redondeo, direccion = 'arriba') {
+  if (!(costoPresentacion > 0) || pct === null || !Number.isFinite(pct) || pct < 0) return null;
+  try {
+    const n = Number(calcularPrecio({
+      costo: String(redondear(costoPresentacion, 4)),
+      porcentaje: String(redondear(pct, 2)),
+      redondeo,
+      direccion
+    }));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/** % de recargo que deja un precio sobre un costo. */
+export const pctDe = (precio, costo) => (precio > 0 && costo > 0 ? redondear((precio / costo - 1) * 100, 2) : null);
+
+/** % actual de una presentación: el guardado, o el que deja su precio sobre el costo anterior (entero). */
+function pctActualDe(producto, pr) {
+  const guardado = leerNumero(pr.porcentajeRecargo);
+  if (guardado !== null && guardado >= 0) return guardado;
+  const costoAnt = Number(producto.costo) * Number(pr.factor);
+  const p = pctDe(Number(pr.precioVenta), costoAnt);
+  return p === null ? null : Math.round(p);
+}
+
+// ---------- Proveedor y comprobante ----------
+
+/** Proveedor de la lista que coincide con el nombre leído por la IA (solo si hay uno claro). */
+export function proveedorDetectado(nombreLeido, proveedores = []) {
+  const leido = normalizar(nombreLeido);
+  if (!leido || leido.length < 3) return null;
+  const palabras = leido.split(' ').filter(x => x.length >= 3 && !['sa', 'srl', 'sas', 'distribuidora', 'mayorista'].includes(x));
+  const puntaje = prov => {
+    const n = normalizar(prov.nombre);
+    if (!n) return 0;
+    if (n === leido) return 100;
+    if (n.length >= 4 && (leido.includes(n) || n.includes(leido))) return 85;
+    const suyas = n.split(' ').filter(x => x.length >= 3);
+    if (!palabras.length || !suyas.length) return 0;
+    const comunes = palabras.filter(w => suyas.includes(w)).length;
+    return Math.round((comunes / Math.max(palabras.length, suyas.length)) * 80);
+  };
+  const ordenados = proveedores.map(p => ({ p, s: puntaje(p) })).filter(x => x.s >= 60).sort((a, b) => b.s - a.s);
+  if (!ordenados.length) return null;
+  if (ordenados[1] && ordenados[0].s - ordenados[1].s < 15) return null;
+  return ordenados[0].p;
+}
+
+export const TIPOS_COMPROBANTE = ['Factura A', 'Factura B', 'Factura C', 'Factura', 'Remito', 'Otro'];
+
+/** Tipo de comprobante en el formato que acepta el servidor. */
+export function tipoComprobanteValido(texto) {
+  const t = normalizar(texto);
+  if (!t) return '';
+  if (t.includes('remito')) return 'Remito';
+  const letra = t.match(/factura\s*([abc])\b/);
+  if (letra) return `Factura ${letra[1].toUpperCase()}`;
+  if (t.includes('factura')) return 'Factura';
+  return 'Otro';
+}
+
+// ---------- Renglones ----------
+
+/**
+ * Prepara un renglón del comprobante.
+ * decision (lo que eligió el dueño en esta pantalla):
+ *   { accion: 'vincular', productoId, presentacionId } | { accion: 'nuevo', tipo: 'auto'|'unidad' }
+ *   | { accion: 'excluir' }, más { cantidad, costo } si los corrigió y { aceptado: true } si
+ *   dijo "Está bien" a un aviso (por ejemplo, el subtotal no cierra).
+ * usadas: presentaciones ya tomadas por renglones anteriores (el servidor no acepta repetidas).
+ */
+export function prepararFila(d, { productos = [], modo = 'ingreso', decision = {}, usadas = new Set() } = {}) {
+  const v = d.revision || {};
+  const cantidad = leerNumero(decision.cantidad ?? v.cantidad ?? d.datosExtraidos?.cantidad);
+  const costo = leerNumero(decision.costo ?? v.costoCompra ?? d.datosExtraidos?.costoUnitario);
+  const base = {
+    id: d.id,
+    descripcion: d.descripcionOriginal || d.datosExtraidos?.descripcion || '(sin descripción)',
+    cantidad,
+    costo,
+    decision
+  };
+
+  if (decision.accion === 'excluir' || (d.excluido && !decision.accion)) return { ...base, estado: 'excluido' };
+
+  const resultados = buscarCoincidencias(d, productos, d.candidatos || []);
+  const posibles = resultados.filter(r => r.presentacion && !r.incompatible);
+  const sugerencia = posibles[0] && posibles[0].puntos >= 45 ? { producto: posibles[0].producto, presentacion: posibles[0].presentacion } : null;
+
+  // Producto nuevo (solo en facturas: una lista de precios no crea productos).
+  if (decision.accion === 'nuevo' && modo === 'ingreso') {
+    const datosAlta = { nombre: d.descripcionOriginal || d.datosExtraidos?.descripcion, datosExtraidos: d.datosExtraidos || {}, costoEnvase: costo, productos };
+    const alta = decision.tipo === 'unidad'
+      ? altaConUnidad({ ...datosAlta, tipo: 'unidad' })
+      : altaAutomatica(datosAlta);
+    if (!alta.datos) return { ...base, estado: 'revisar', motivo: alta.errores?.[0] || 'No se pudo armar el producto nuevo.', sugerencia, puedeNuevo: true };
+    if (!(cantidad > 0) || !(costo > 0)) return { ...base, estado: 'revisar', motivo: 'Falta la cantidad o el costo.', sugerencia, puedeNuevo: true, alta };
+    const compra = alta.datos.presentaciones[alta.datos.presentacionCompraIndex] || alta.datos.presentaciones[0];
+    return {
+      ...base,
+      estado: 'nuevo',
+      alta,
+      tipoNuevo: alta.tipo,
+      ingreso: textoIngreso(cantidad, compra?.nombre, Number(compra?.factor) || 1, alta.datos.unidadBase)
+    };
+  }
+
+  let producto = null, presentacion = null, origen = null;
+  if (decision.accion === 'vincular') {
+    producto = productos.find(p => Number(p.id) === Number(decision.productoId)) || null;
+    presentacion = producto?.presentaciones?.find(pr => Number(pr.id) === Number(decision.presentacionId)) || null;
+    origen = 'elegido';
+  } else if (v.productoId && v.presentacionId && !v.nuevo) {
+    producto = productos.find(p => Number(p.id) === Number(v.productoId)) || null;
+    presentacion = producto?.presentaciones?.find(pr => Number(pr.id) === Number(v.presentacionId)) || null;
+    origen = 'guardado';
+  } else {
+    const mejor = coincidenciaInequivoca(resultados, d);
+    if (mejor?.presentacion) {
+      producto = mejor.producto;
+      presentacion = mejor.presentacion;
+      origen = 'automatico';
+    }
+  }
+
+  if (!producto || !presentacion) {
+    if (modo === 'precios' && !sugerencia) return { ...base, estado: 'noTenes' };
+    return { ...base, estado: 'dudoso', sugerencia, puedeNuevo: modo === 'ingreso' };
+  }
+
+  const clave = `${producto.id}:${presentacion.id}`;
+  if (usadas.has(clave)) {
+    return { ...base, estado: 'revisar', motivo: `"${producto.nombre}" aparece dos veces en el comprobante. Dejá uno solo o usá la carga detallada.`, sugerencia, repetido: true };
+  }
+  usadas.add(clave);
+
+  const fila = { ...base, producto, presentacion, origen, ...comparacion(producto, presentacion, costo) };
+  fila.comoSeVende = comoSeVende(producto);
+
+  if (!(costo > 0)) return { ...fila, estado: modo === 'precios' ? 'noTenes' : 'revisar', motivo: 'No se pudo leer el costo.' };
+
+  if (modo === 'ingreso') {
+    if (!(cantidad > 0)) return { ...fila, estado: 'revisar', motivo: 'No se pudo leer la cantidad.' };
+    const compra = interpretarCompra({ detalle: d, producto, presentacion, cantidad, costo });
+    fila.ingreso = textoIngreso(cantidad, presentacion.nombre, Number(presentacion.factor), producto.unidadBase);
+    if (compra.errores.length) return { ...fila, estado: 'revisar', motivo: compra.errores[0], bloqueante: true };
+    if (compra.advertencias.length && !decision.aceptado) return { ...fila, estado: 'revisar', motivo: compra.advertencias[0] };
+  }
+
+  // Coincidencia elegida por el sistema pero no segura: se pregunta con un toque.
+  return { ...fila, estado: 'listo' };
+}
+
+function comparacion(producto, presentacion, costo) {
+  const factorCompra = Number(presentacion.factor);
+  const costoBaseAnt = Number(producto.costo) > 0 ? Number(producto.costo) : null;
+  const costoBaseNuevo = costoBaseDe(costo, factorCompra);
+  const variacion = costoBaseNuevo && costoBaseAnt ? redondear((costoBaseNuevo / costoBaseAnt - 1) * 100, 1) : null;
+  const tendencia = variacion === null ? 'sinDato' : variacion > 0.05 ? 'sube' : variacion < -0.05 ? 'baja' : 'igual';
+  const presentaciones = activas(producto)
+    .sort((a, b) => Number(b.factor) - Number(a.factor))
+    .map(pr => {
+      const factor = Number(pr.factor);
+      return {
+        id: Number(pr.id),
+        nombre: pr.nombre,
+        factor,
+        grupo: grupoPresentacion(producto, pr),
+        actual: Number(pr.precioVenta) || 0,
+        pctActual: pctActualDe(producto, pr),
+        redondeoPropio: PASOS_REDONDEO.includes(Number(pr.redondeoPrecio)) && Number(pr.redondeoPrecio) > 0 ? Number(pr.redondeoPrecio) : null,
+        costoNuevo: costoBaseNuevo ? redondear(costoBaseNuevo * factor, 4) : null
+      };
+    });
+  return {
+    costoBaseAnt,
+    costoBaseNuevo,
+    costoCompraAnt: costoBaseAnt ? redondear(costoBaseAnt * factorCompra, 2) : null,
+    variacion,
+    tendencia,
+    presentaciones
+  };
+}
+
+function textoIngreso(cantidad, nombre, factor, unidadBase) {
+  const unidad = unidadDe({ unidadBase });
+  const total = redondear(cantidad * factor, 3);
+  const cant = Number(cantidad).toLocaleString('es-AR', { maximumFractionDigits: 3 });
+  const tot = total.toLocaleString('es-AR', { maximumFractionDigits: 3 });
+  if (factor === 1) return { principal: `${cant} ${unidad === 'unidad' ? (cantidad === 1 ? 'unidad' : 'unidades') : unidadCorta[unidad]}`, detalle: '' , total, unidad };
+  return { principal: `${cant} × ${nombre}`, detalle: `${tot} ${unidadCorta[unidad]}`, total, unidad };
+}
+
+/** Prepara todos los renglones en orden (respeta presentaciones repetidas). */
+export function prepararFilas(remito, decisiones = {}, modo = 'ingreso') {
+  const usadas = new Set();
+  return (remito?.detalles || []).map(d =>
+    prepararFila(d, { productos: remito.productos || [], modo, decision: decisiones[d.id] || {}, usadas })
+  );
+}
+
+// ---------- Precios ----------
+
+/**
+ * Precio nuevo de cada presentación.
+ * reglas: { actualizar, umbral, bajar, paso, direccion }
+ * ajustes: { 'filaId:presentacionId': { pct } | { precio } } escritos a mano por el dueño.
+ */
+export function preciosDeFila(fila, reglas, ajustes = {}) {
+  if (fila.estado !== 'listo' || !fila.presentaciones) return { actualiza: false, presentaciones: [], cambian: 0, errores: [] };
+  const { actualizar = true, umbral = UMBRAL_POR_DEFECTO, bajar = false, paso = 100, direccion = 'arriba' } = reglas || {};
+  const v = fila.variacion;
+  const actualiza = fila.costoBaseNuevo > 0 && (
+    (fila.tendencia === 'sube' && actualizar && v >= (Number(umbral) || 0)) ||
+    (fila.tendencia === 'baja' && bajar)
+  );
+  const errores = [];
+  const presentaciones = fila.presentaciones.map(pr => {
+    const clave = `${fila.id}:${pr.id}`;
+    const aj = ajustes[clave] || {};
+    const redondeo = pr.redondeoPropio ?? paso;
+    let precio = pr.actual, pct = null, modo = 'mantener', tocado = false, error = '';
+
+    if (aj.precio !== undefined && aj.precio !== '') {
+      tocado = true;
+      precio = leerNumero(aj.precio);
+      pct = pctDe(precio, pr.costoNuevo);
+      modo = 'manual';
+      if (!(precio > 0)) error = 'Precio inválido';
+    } else if (aj.pct !== undefined && aj.pct !== '') {
+      tocado = true;
+      pct = leerNumero(aj.pct);
+      if (pct === null || pct < 0) error = 'Porcentaje inválido';
+      else {
+        precio = precioConPct(pr.costoNuevo, pct, redondeo, direccion);
+        modo = 'recargo';
+        if (!precio) error = 'No se puede calcular';
+      }
+    } else if (actualiza && pr.pctActual !== null && pr.costoNuevo > 0) {
+      pct = pr.pctActual;
+      const calculado = precioConPct(pr.costoNuevo, pct, redondeo, direccion);
+      if (calculado) { precio = calculado; modo = 'recargo'; }
+    }
+
+    if (modo === 'mantener') pct = pctDe(pr.actual, pr.costoNuevo);
+    const cambia = !error && modo !== 'mantener' && precio > 0 && Math.abs(precio - pr.actual) >= 0.01;
+    if (!cambia && !error) modo = 'mantener';
+    if (error) errores.push(`${fila.producto?.nombre} · ${pr.nombre}: ${error}`);
+    return { ...pr, clave, precio: cambia ? precio : pr.actual, pct, modo, cambia, tocado, redondeo, error };
+  });
+  return { actualiza, presentaciones, cambian: presentaciones.filter(p => p.cambia).length, errores };
+}
+
+/** "Cambiar el % a todos": un % por grupo para cada presentación de los renglones reconocidos. */
+export function ajustesPorGrupo(filas, pcts) {
+  const salida = {};
+  for (const f of filas) {
+    if (f.estado !== 'listo') continue;
+    for (const pr of f.presentaciones || []) {
+      const valor = pcts?.[pr.grupo];
+      if (valor === undefined || valor === null || String(valor).trim() === '') continue;
+      salida[`${f.id}:${pr.id}`] = { pct: String(valor) };
+    }
+  }
+  return salida;
+}
+
+// ---------- Resumen ----------
+
+export function resumen(filas, precios) {
+  const r = {
+    total: 0, reconocidos: 0, sube: 0, baja: 0, igual: 0, sinDato: 0,
+    pendientes: 0, nuevos: 0, excluidos: 0, noTenes: 0,
+    actualizan: 0, preciosCambian: 0, chicas: 0, ingreso: [], variaciones: []
+  };
+  filas.forEach((f, i) => {
+    if (f.estado === 'excluido') { r.excluidos++; return; }
+    r.total++;
+    if (f.estado === 'noTenes') { r.noTenes++; return; }
+    if (f.estado === 'dudoso' || f.estado === 'revisar') { r.pendientes++; return; }
+    if (f.estado === 'nuevo') { r.nuevos++; if (f.ingreso) r.ingreso.push(f.ingreso.principal); return; }
+    r.reconocidos++;
+    r[f.tendencia]++;
+    if (f.tendencia === 'sube' || f.tendencia === 'baja') r.variaciones.push(f.variacion);
+    const p = precios[i];
+    if (p?.cambian) { r.actualizan++; r.preciosCambian += p.cambian; }
+    else if (f.tendencia === 'sube') r.chicas++;
+    if (f.ingreso) r.ingreso.push(f.ingreso.principal);
+  });
+  const subas = r.variaciones.filter(x => x > 0);
+  r.promedioSuba = subas.length ? redondear(subas.reduce((s, x) => s + x, 0) / subas.length, 1) : null;
+  const bajas = r.variaciones.filter(x => x < 0);
+  r.promedioBaja = bajas.length ? redondear(bajas.reduce((s, x) => s + x, 0) / bajas.length, 1) : null;
+  return r;
+}
+
+// ---------- Lo que se manda al servidor ----------
+
+function decisionPrecio(pr, direccion) {
+  if (!pr.cambia) return { modo: 'mantener' };
+  if (pr.modo === 'manual') return { modo: 'manual', valor: Number(pr.precio).toFixed(2), aprobado: true };
+  return { modo: 'recargo', valor: redondear(pr.pct, 2), redondeo: pr.redondeo, direccion, aprobado: true };
+}
+
+/** Cambios de un producto nuevo armado con la alta automática (mismo contrato que la carga detallada). */
+function revisionNuevo(alta) {
+  const { presentacionCompraIndex, ...producto } = alta.datos;
+  const presentaciones = producto.presentaciones || [];
+  const indice = Number.isInteger(presentacionCompraIndex) && presentacionCompraIndex >= 0 && presentacionCompraIndex < presentaciones.length
+    ? presentacionCompraIndex
+    : Math.max(0, presentaciones.findIndex(p => p.requiereCerrado));
+  return {
+    productoId: null,
+    presentacionId: null,
+    snapshot: null,
+    nuevo: { ...producto, presentaciones, presentacionCompraIndex: indice },
+    precio: { modo: 'mantener' },
+    preciosPresentaciones: []
+  };
+}
+
+/**
+ * Cuerpo del PUT /remitos-ia/:id para una factura o remito.
+ * Todas las filas van: las que no se cargan quedan excluidas.
+ */
+export function cuerpoIngreso(remito, filas, precios, datos, direccion = 'arriba') {
+  return {
+    proveedorId: datos.proveedorId ? Number(datos.proveedorId) : null,
+    tipoComprobante: datos.tipoComprobante || null,
+    numeroComprobante: datos.numeroComprobante || null,
+    fechaComprobante: remito.fechaComprobante || null,
+    versionRevision: remito.versionRevision,
+    detalles: remito.detalles.map((d, i) => {
+      const f = filas[i];
+      const v = d.revision || {};
+      const comun = { cantidad: String(f.cantidad ?? ''), costoCompra: String(f.costo ?? ''), aprobarCodigoBarras: false, actualizarNombre: false };
+      if (f.estado === 'nuevo') {
+        return { id: d.id, excluido: false, revision: { ...v, ...comun, ...revisionNuevo(f.alta), confirmado: true, costoRevisado: true } };
+      }
+      if (f.estado === 'listo') {
+        return {
+          id: d.id,
+          excluido: false,
+          revision: {
+            ...v,
+            ...comun,
+            productoId: Number(f.producto.id),
+            presentacionId: Number(f.presentacion.id),
+            snapshot: f.presentacion.snapshot,
+            nuevo: null,
+            precio: { modo: 'mantener' },
+            preciosPresentaciones: (precios[i]?.presentaciones || []).map(pr => ({ presentacionId: pr.id, precio: decisionPrecio(pr, direccion) })),
+            confirmado: true,
+            costoRevisado: true
+          }
+        };
+      }
+      return { id: d.id, excluido: true, revision: { ...v, confirmado: false } };
+    })
+  };
+}
+
+/** Cuerpo del POST /remitos-ia/:id/actualizar-precios para una lista de precios. */
+export function itemsLista(remito, filas, precios, direccion = 'arriba') {
+  const vistos = new Set();
+  const items = [];
+  filas.forEach((f, i) => {
+    if (f.estado !== 'listo' || !(f.costo > 0) || vistos.has(f.producto.id)) return;
+    vistos.add(f.producto.id);
+    items.push({
+      detalleId: remito.detalles[i].id,
+      productoId: Number(f.producto.id),
+      presentacionId: Number(f.presentacion.id),
+      costoCompra: String(f.costo),
+      precios: (precios[i]?.presentaciones || []).filter(pr => pr.cambia).map(pr => ({ presentacionId: pr.id, precio: decisionPrecio(pr, direccion) }))
+    });
+  });
+  return items;
+}
+
+/** Tipo que tendría el producto nuevo según su nombre (bolsa, liquido, pack, metro o unidad). */
+export function tipoNuevoSugerido(d, productos = []) {
+  try {
+    return altaAutomatica({
+      nombre: d.descripcionOriginal || d.datosExtraidos?.descripcion,
+      datosExtraidos: d.datosExtraidos || {},
+      costoEnvase: leerNumero(d.revision?.costoCompra ?? d.datosExtraidos?.costoUnitario),
+      productos
+    }).tipo || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Productos del catálogo que coinciden con lo que escribe el dueño en "Buscar". */
+export function buscarProductos(productos = [], texto = '', maximo = 8) {
+  const palabras = normalizar(texto).split(' ').filter(Boolean);
+  if (!palabras.length) return [];
+  return productos
+    .filter(p => {
+      const n = normalizar(`${p.nombre} ${p.marca || ''}`);
+      return palabras.every(w => n.includes(w));
+    })
+    .slice(0, maximo);
+}
+
+/** Texto corto para el botón de producto nuevo según el tipo detectado. */
+export function textoTipoNuevo(tipo) {
+  return {
+    bolsa: 'Bolsa y suelto por kilo',
+    liquido: 'Envase y suelto por litro',
+    pack: 'Pack y por unidad',
+    metro: 'Rollo y por metro',
+    unidad: 'Por unidad'
+  }[tipo] || 'Como dice el nombre';
+}

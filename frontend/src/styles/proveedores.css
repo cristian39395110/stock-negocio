@@ -1,0 +1,41 @@
+/* Proveedores: mismo estilo verde que Promociones, Precios y Ventas */
+.prov { --pv-verde: #166534; --pv-borde: #dfe7e2; }
+.prov-cabecera { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.prov-cabecera h1 { margin-bottom: 4px; }
+.prov-cabecera .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.prov-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.prov-buscar { display: inline-flex; flex: 1 1 320px; align-items: center; gap: 6px; max-width: 520px; padding: 0 12px; border: 1px solid var(--pv-borde); border-radius: 10px; background: #fff; color: #64748b; }
+.prov-buscar input { flex: 1; min-width: 0; min-height: 42px; border: 0; outline: none; background: transparent; }
+.prov-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
+.prov-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--pv-borde); border-radius: 14px; background: #fff; }
+.prov-card-titulo { display: flex; align-items: center; gap: 10px; }
+.prov-card-titulo > div { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.prov-card-titulo strong { color: #0f172a; font-size: 16px; overflow-wrap: anywhere; }
+.prov-card-titulo small { color: #64748b; font-size: 12px; }
+.prov-avatar { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: #dcfce7; color: var(--pv-verde); font-size: 18px; font-weight: 800; }
+.prov-editar { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--pv-borde); border-radius: 9px; background: #fff; color: #334155; cursor: pointer; }
+.prov-editar:hover:not(:disabled) { border-color: var(--pv-verde); color: var(--pv-verde); }
+.prov-contacto { display: flex; flex-wrap: wrap; gap: 6px; }
+.prov-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 6px 10px; border: 1px solid var(--pv-borde); border-radius: 999px; background: #f8faf9; color: #1e293b; font-size: 13px; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+a.prov-chip:hover { border-color: var(--pv-verde); color: var(--pv-verde); }
+.prov-chip-wa { border-color: #bbf7d0; background: #f0fdf4; color: #15803d; }
+.prov-dato { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: #475569; font-size: 13px; overflow-wrap: anywhere; }
+.prov-dato svg { flex: none; margin-top: 2px; }
+.prov-notas { margin: 0; padding: 8px 10px; border-radius: 8px; background: #fefce8; color: #713f12; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prov-vacio { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px; color: #64748b; text-align: center; }
+.prov-modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.55); }
+.prov-modal-caja { width: min(760px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 18px 20px; border-radius: 14px; background: #fff; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25); }
+.prov-modal-titulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.prov-modal-titulo h2 { margin: 0; font-size: 19px; color: #14532d; }
+.prov-cerrar { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; color: #475569; cursor: pointer; }
+.prov-modal-caja .form-grid > * { min-width: 0; }
+.prov-modal-caja .form-grid input, .prov-modal-caja .form-grid textarea, .prov-modal-caja .form-grid select { width: 100%; min-width: 0; box-sizing: border-box; }
+.prov-modal-acciones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+@media (max-width: 600px) {
+  .prov-cabecera .btn { width: 100%; justify-content: center; }
+  .prov-buscar { flex-basis: 100%; max-width: none; }
+  .prov-modal { padding: 0; align-items: stretch; }
+  .prov-modal-caja { max-height: 100vh; border-radius: 0; padding: 16px 14px; }
+  .prov-modal-caja .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .prov-modal-acciones .btn { flex: 1 1 0; }
+}

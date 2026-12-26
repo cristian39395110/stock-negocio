@@ -1,0 +1,13 @@
+//app.use('/api/remitos-ia',require('./routes/remitoIARoutes'));
+const router=require('express').Router();
+const service=require('../services/remitoIAService');
+router.use(require('../middlewares/autenticar'),require('../middlewares/tenantMiddleware'),require('../middlewares/suscripcionMiddleware'),require('../middlewares/permitirRoles')('dueño','superadmin'));
+const wrap=fn=>async(req,res)=>{try{await fn(req,res);}catch(e){const conflicto=e.name==='SequelizeUniqueConstraintError';res.status(e.status||(conflicto?409:400)).json({ok:false,mensaje:conflicto?'El comprobante o código ya fue registrado. Recargá y revisá el historial.':e.name?.startsWith('Sequelize')?'No se pudo guardar el remito; la operación fue revertida.':e.message});}};
+router.use(async(req,res,next)=>{try{if(!Number.isSafeInteger(req.forrajeriaId)||req.forrajeriaId<=0)return res.status(400).json({ok:false,mensaje:'Seleccioná un negocio válido.'});await service.disponible();next();}catch(e){res.status(e.status||503).json({ok:false,mensaje:e.message});}});
+router.get('/',wrap(async(req,res)=>{const rows=await require('../models/remitosIA')().Remito.findAll({where:{forrajeriaId:req.forrajeriaId},attributes:['id','estado','numeroComprobante','createdAt'],order:[['id','DESC']],limit:50});res.json({ok:true,remitos:rows});}));
+router.post('/analizar',require('../middlewares/imagenesRemitoMiddleware'),wrap(async(req,res)=>res.json({ok:true,remito:await service.analizar(req.forrajeriaId,req.usuario.id,req.files,req.body.claveIdempotencia)})));
+router.get('/:id',wrap(async(req,res)=>res.json({ok:true,remito:await service.obtener(req.forrajeriaId,req.params.id)})));
+router.put('/:id',wrap(async(req,res)=>res.json({ok:true,remito:await service.guardar(req.forrajeriaId,req.params.id,req.body)})));
+router.delete('/:id',wrap(async(req,res)=>res.json({ok:true,resultado:await service.eliminar(req.forrajeriaId,req.usuario.id,req.params.id)})));
+router.post('/:id/confirmar',wrap(async(req,res)=>res.json({ok:true,resultado:await service.confirmar(req.forrajeriaId,req.usuario.id,req.params.id,req.body)})));
+module.exports=router;

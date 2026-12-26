@@ -1,0 +1,2 @@
+export const nombreProducto = p => p.nombreVisual || `${p.nombre}${p.contenidoFisico && p.unidadMedida ? ` ${Number(p.contenidoFisico).toLocaleString('es-AR', {maximumFractionDigits:3})} ${p.unidadMedida}` : ''}${p.tipoEnvase ? ` — ${p.tipoEnvase}` : ''}`;
+export const coincideProducto = (p, q) => `${nombreProducto(p)} ${p.codigo || ''} ${p.marca || ''} ${(p.presentaciones || []).flatMap(pr => (pr.codigos || []).map(c => c.codigo)).join(' ')}`.toLowerCase().includes(q.toLowerCase());

@@ -1,0 +1,36 @@
+.reportes-comerciales { min-width:0; }
+.reportes-comerciales .reporte-periodos { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+.reportes-comerciales .reporte-indicadores { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:20px 0; }
+.reportes-comerciales .reporte-indicadores .panel { margin:0; padding:18px; min-width:0; }
+.reportes-comerciales .reporte-indicadores h2 { font-size:13px; font-weight:500; color:#64748b; margin-bottom:10px; }
+.reportes-comerciales .reporte-indicadores strong { font-size:clamp(18px,2vw,27px); color:#174e36; overflow-wrap:anywhere; }
+.reportes-comerciales .reporte-tabla { width:100%; overflow-x:auto; margin-top:14px; }
+.reportes-comerciales .reporte-tabla td { white-space:normal; min-width:95px; overflow-wrap:anywhere; }
+.reportes-comerciales h2 { font-size:19px; }
+.reportes-comerciales .reporte-leyenda { display:flex; gap:18px; margin-top:18px; }
+.reportes-comerciales .reporte-leyenda span { display:flex; gap:6px; align-items:center; font-size:13px; }
+.reportes-comerciales .reporte-leyenda i { width:12px; height:12px; border-radius:3px; }
+.reportes-comerciales .ventas { background:#174e36; }
+.reportes-comerciales .ganancia { background:#6bc69b; }
+.reportes-comerciales .perdida { background:#b91c1c; }
+.reportes-comerciales .reporte-grafico { display:flex; align-items:stretch; gap:12px; overflow-x:auto; padding:16px 0; }
+.reportes-comerciales .reporte-barra-dia { flex:1 0 100px; max-width:180px; border:1px solid #e2e8f0; background:#f8fafc; border-radius:8px; padding:10px; color:#334155; cursor:pointer; display:flex; flex-direction:column; gap:5px; align-items:center; }
+.reportes-comerciales .reporte-barra-dia:focus-visible { outline:2px solid #174e36; }
+.reportes-comerciales .reporte-barra-dia small { font-size:11px; }
+.reportes-comerciales .reporte-barras { height:150px; position:relative; width:54px; }
+.reportes-comerciales .reporte-barras > span { position:absolute; left:0; width:24px; min-height:0; border-radius:4px 4px 0 0; }
+.reportes-comerciales .reporte-barras > span:nth-child(2) { left:29px; }
+.reportes-comerciales .reporte-barras > i { position:absolute; left:0; right:0; border-top:1px solid #94a3b8; }
+.reportes-comerciales .reporte-detalle { scroll-margin-top:16px; }
+@media(max-width:900px) { .reportes-comerciales .reporte-indicadores { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) {
+  .reportes-comerciales .panel { padding:16px; }
+  .reportes-comerciales .reporte-indicadores { grid-template-columns:minmax(0,1fr); }
+  .reportes-comerciales .reporte-tabla table,.reportes-comerciales .reporte-tabla tbody { display:block; }
+  .reportes-comerciales .reporte-tabla thead { display:none; }
+  .reportes-comerciales .reporte-tabla tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; border-bottom:1px solid #cbd5e1; padding:14px 0; }
+  .reportes-comerciales .reporte-tabla td { display:block; padding:0; min-width:0; border:0; }
+  .reportes-comerciales .reporte-tabla td:first-child { grid-column:1 / -1; font-weight:600; }
+  .reportes-comerciales .reporte-tabla td::before { content:attr(data-label); display:block; color:#64748b; font-size:11px; font-weight:400; margin-bottom:4px; }
+  .reportes-comerciales .reporte-tabla .btn { max-width:100%; white-space:normal; }
+}

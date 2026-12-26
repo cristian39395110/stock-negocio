@@ -1,0 +1,809 @@
+{
+  "columnas": [
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "id",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "nombre",
+      "COLUMN_TYPE": "varchar(150)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "cuit",
+      "COLUMN_TYPE": "varchar(30)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "direccion",
+      "COLUMN_TYPE": "varchar(255)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "telefono",
+      "COLUMN_TYPE": "varchar(50)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "emailContacto",
+      "COLUMN_TYPE": "varchar(120)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "estadoSuscripcion",
+      "COLUMN_TYPE": "enum('PRUEBA','ACTIVA','TOLERANCIA','SUSPENDIDA','CANCELADA')",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "precioMensual",
+      "COLUMN_TYPE": "decimal(12,2)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "fechaInicio",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "fechaVencimiento",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "fechaLimiteTolerancia",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "ultimoPagoAprobado",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "mercadoPagoPreapprovalId",
+      "COLUMN_TYPE": "varchar(120)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "mercadoPagoPlanId",
+      "COLUMN_TYPE": "varchar(120)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "diasPrueba",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "activa",
+      "COLUMN_TYPE": "tinyint(1)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "createdAt",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "forrajerias",
+      "COLUMN_NAME": "updatedAt",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "id",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "forrajeriaId",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "productoId",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "nombre",
+      "COLUMN_TYPE": "varchar(100)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "factor",
+      "COLUMN_TYPE": "decimal(14,3)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "precioVenta",
+      "COLUMN_TYPE": "decimal(14,2)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "permiteDecimal",
+      "COLUMN_TYPE": "tinyint(1)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "requiereCerrado",
+      "COLUMN_TYPE": "tinyint(1)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "esBase",
+      "COLUMN_TYPE": "tinyint(1)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "activo",
+      "COLUMN_TYPE": "tinyint(1)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "createdAt",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "updatedAt",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "modoPrecio",
+      "COLUMN_TYPE": "enum('manual','porcentaje')",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "porcentajeRecargo",
+      "COLUMN_TYPE": "decimal(10,2)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "COLUMN_NAME": "redondeoPrecio",
+      "COLUMN_TYPE": "smallint(5) unsigned",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "id",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "forrajeriaId",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "codigo",
+      "COLUMN_TYPE": "varchar(100)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "tipoComercial",
+      "COLUMN_TYPE": "varchar(30)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "unidadBase",
+      "COLUMN_TYPE": "varchar(30)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "controlEnvases",
+      "COLUMN_TYPE": "tinyint(1)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "nombre",
+      "COLUMN_TYPE": "varchar(200)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "marca",
+      "COLUMN_TYPE": "varchar(100)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "categoria",
+      "COLUMN_TYPE": "varchar(100)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "proveedorId",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "unidadVenta",
+      "COLUMN_TYPE": "varchar(30)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "costo",
+      "COLUMN_TYPE": "decimal(14,4)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "porcentajeGanancia",
+      "COLUMN_TYPE": "decimal(10,2)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "modoCalculoPrecio",
+      "COLUMN_TYPE": "enum('recargo','margen','manual')",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "precioVenta",
+      "COLUMN_TYPE": "decimal(14,2)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "stock",
+      "COLUMN_TYPE": "decimal(14,3)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "stockMinimo",
+      "COLUMN_TYPE": "decimal(14,3)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "permiteDecimal",
+      "COLUMN_TYPE": "tinyint(1)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "descripcion",
+      "COLUMN_TYPE": "text",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "activo",
+      "COLUMN_TYPE": "tinyint(1)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "createdAt",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "updatedAt",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "contenidoFisico",
+      "COLUMN_TYPE": "decimal(14,3)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "unidadMedida",
+      "COLUMN_TYPE": "varchar(60)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "COLUMN_NAME": "tipoEnvase",
+      "COLUMN_TYPE": "varchar(60)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "COLUMN_NAME": "id",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "COLUMN_NAME": "forrajeriaId",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "COLUMN_NAME": "nombre",
+      "COLUMN_TYPE": "varchar(150)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "COLUMN_NAME": "cuit",
+      "COLUMN_TYPE": "varchar(30)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "COLUMN_NAME": "telefono",
+      "COLUMN_TYPE": "varchar(50)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "COLUMN_NAME": "email",
+      "COLUMN_TYPE": "varchar(120)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "COLUMN_NAME": "direccion",
+      "COLUMN_TYPE": "varchar(255)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "COLUMN_NAME": "activo",
+      "COLUMN_TYPE": "tinyint(1)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "COLUMN_NAME": "createdAt",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "COLUMN_NAME": "updatedAt",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "COLUMN_NAME": "whatsapp",
+      "COLUMN_TYPE": "varchar(50)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "COLUMN_NAME": "observaciones",
+      "COLUMN_TYPE": "text",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "id",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "forrajeriaId",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "productoId",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "usuarioId",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "tipo",
+      "COLUMN_TYPE": "enum('ingreso','egreso','ajuste','venta','importacion','anulacion_venta')",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "cantidad",
+      "COLUMN_TYPE": "decimal(14,3)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "stockAnterior",
+      "COLUMN_TYPE": "decimal(14,3)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "stockNuevo",
+      "COLUMN_TYPE": "decimal(14,3)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "motivo",
+      "COLUMN_TYPE": "varchar(255)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "presentacionId",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "envasesDetalle",
+      "COLUMN_TYPE": "longtext",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "costoIngreso",
+      "COLUMN_TYPE": "decimal(14,4)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "costoPromedioAnterior",
+      "COLUMN_TYPE": "decimal(14,4)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "costoPromedioNuevo",
+      "COLUMN_TYPE": "decimal(14,4)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "referenciaId",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "createdAt",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "COLUMN_NAME": "updatedAt",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "COLUMN_NAME": "id",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "COLUMN_NAME": "forrajeriaId",
+      "COLUMN_TYPE": "int(11)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "COLUMN_NAME": "nombre",
+      "COLUMN_TYPE": "varchar(120)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "COLUMN_NAME": "usuario",
+      "COLUMN_TYPE": "varchar(80)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "COLUMN_NAME": "email",
+      "COLUMN_TYPE": "varchar(120)",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "COLUMN_NAME": "passwordHash",
+      "COLUMN_TYPE": "varchar(255)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "COLUMN_NAME": "rol",
+      "COLUMN_TYPE": "enum('superadmin','dueño','vendedor')",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "COLUMN_NAME": "activo",
+      "COLUMN_TYPE": "tinyint(1)",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "COLUMN_NAME": "ultimoAcceso",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "YES"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "COLUMN_NAME": "createdAt",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "COLUMN_NAME": "updatedAt",
+      "COLUMN_TYPE": "datetime",
+      "IS_NULLABLE": "NO"
+    }
+  ],
+  "indices": [
+    {
+      "TABLE_NAME": "forrajerias",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "INDEX_NAME": "productoId",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "productoId"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "INDEX_NAME": "presentaciones_producto_forrajeria_id_producto_id",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "INDEX_NAME": "presentaciones_producto_forrajeria_id_producto_id",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "productoId"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "INDEX_NAME": "productos_forrajeria_id_codigo",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "INDEX_NAME": "productos_forrajeria_id_codigo",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "codigo"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "INDEX_NAME": "proveedorId",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "proveedorId"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "INDEX_NAME": "productos_forrajeria_id",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "INDEX_NAME": "productos_forrajeria_id_categoria",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "INDEX_NAME": "productos_forrajeria_id_categoria",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "categoria"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "INDEX_NAME": "productos_forrajeria_id_marca",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "INDEX_NAME": "productos_forrajeria_id_marca",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "marca"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "INDEX_NAME": "proveedores_forrajeria_id",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "INDEX_NAME": "proveedores_forrajeria_id_nombre",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "INDEX_NAME": "proveedores_forrajeria_id_nombre",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "nombre"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "INDEX_NAME": "productoId",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "productoId"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "INDEX_NAME": "stock_movimientos_forrajeria_id",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "INDEX_NAME": "stock_movimientos_forrajeria_id_producto_id",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "INDEX_NAME": "stock_movimientos_forrajeria_id_producto_id",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "productoId"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "INDEX_NAME": "usuario",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "usuario"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "INDEX_NAME": "usuarios_usuario",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "usuario"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "INDEX_NAME": "usuarios_forrajeria_id",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "forrajeriaId"
+    }
+  ],
+  "motores": [
+    {
+      "TABLE_NAME": "forrajerias",
+      "ENGINE": "InnoDB"
+    },
+    {
+      "TABLE_NAME": "presentaciones_producto",
+      "ENGINE": "InnoDB"
+    },
+    {
+      "TABLE_NAME": "productos",
+      "ENGINE": "InnoDB"
+    },
+    {
+      "TABLE_NAME": "proveedores",
+      "ENGINE": "InnoDB"
+    },
+    {
+      "TABLE_NAME": "stock_movimientos",
+      "ENGINE": "InnoDB"
+    },
+    {
+      "TABLE_NAME": "usuarios",
+      "ENGINE": "InnoDB"
+    }
+  ]
+}
