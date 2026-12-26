@@ -1,0 +1,19 @@
+/* Sugerencias del catálogo de productos mientras se escribe el nombre de un producto nuevo. */
+.sc-caja { margin-top: 6px; border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 10px; overflow: hidden; font-weight: 400; }
+.sc-titulo { display: flex; align-items: center; gap: 6px; padding: 7px 10px; font-size: 12px; font-weight: 700; color: #166534; }
+.sc-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0; border-top: 1px solid #dcfce7; background: #fff; text-align: left; cursor: pointer; font: inherit; color: #0f172a; }
+.sc-item:hover, .sc-item:focus-visible { background: #f7fee7; outline: none; }
+.sc-foto { width: 38px; height: 38px; flex-shrink: 0; display: grid; place-items: center; border-radius: 8px; background: #f1f5f9; color: #94a3b8; overflow: hidden; }
+.sc-foto img { width: 100%; height: 100%; object-fit: contain; }
+.sc-texto { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sc-texto strong { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-texto small { font-size: 12px; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-ninguno { display: block; width: 100%; padding: 7px 10px; border: 0; border-top: 1px solid #dcfce7; background: transparent; color: #475569; font: inherit; font-size: 12px; text-align: center; cursor: pointer; }
+.sc-ninguno:hover { text-decoration: underline; }
+/* Panel del administrador: carga del catálogo. */
+.cr-panel { display: grid; gap: 14px; max-width: 760px; }
+.cr-numeros { display: flex; gap: 12px; flex-wrap: wrap; }
+.cr-numeros div { flex: 1 1 140px; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
+.cr-numeros strong { display: block; font-size: 22px; color: #0f172a; }
+.cr-numeros small { color: #64748b; font-size: 13px; }
+.cr-errores { max-height: 220px; overflow: auto; margin: 0; padding: 10px 14px 10px 28px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; font-size: 13px; }

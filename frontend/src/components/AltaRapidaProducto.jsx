@@ -9,6 +9,7 @@ import {
 } from '../services/plantillasProducto';
 import { useLectorCodigo } from '../services/lectorCodigo';
 import FotoProducto from './FotoProducto';
+import SugerenciasCatalogo from './SugerenciasCatalogo';
 import { buscarDatosCodigo, codigoBuscable } from '../services/buscarCodigoBarras';
 import '../styles/altaProducto.css';
 
@@ -185,7 +186,7 @@ export default function AltaRapidaProducto({
   const [fotoSugerida, setFotoSugerida] = useState(null);
   const ultimaBusqueda = useRef('');
   const actuales = useRef({});
-  actuales.current = { nombre, marca };
+  actuales.current = { nombre, marca, categoria };
 
   async function buscarDatos(valor) {
     const c = String(valor || '').trim();
@@ -200,15 +201,27 @@ export default function AltaRapidaProducto({
     const datos = await buscarDatosCodigo(c, rubroId);
     if (ultimaBusqueda.current !== c) return;
     if (!datos) { setSugerencia({ estado: 'sin-datos' }); return; }
+    aplicarDatos(datos, false);
+  }
+
+  // Completa con los datos encontrados (por código o elegidos del catálogo). Nunca precios, costos ni stock.
+  // reemplazarNombre: al elegir del catálogo lo escrito era solo para buscar ("pure"), así que se reemplaza.
+  function aplicarDatos(datos, reemplazarNombre) {
     const completados = [];
-    if (!actuales.current.nombre.trim()) {
+    if (reemplazarNombre || !actuales.current.nombre.trim()) {
       completados.push('nombre');
       if (RUBROS_FRACCIONADOS.includes(rubroId)) cambiarNombre(datos.nombre);
       else { setNombre(datos.nombre); setRevisado(false); }
     }
     if (datos.marca && !actuales.current.marca.trim()) { completados.push('marca'); cambiar(setMarca)(datos.marca); }
+    if (datos.categoria && !String(actuales.current.categoria || '').trim()) { completados.push('categoría'); cambiar(setCategoria)(datos.categoria); }
     if (datos.imagen) setFotoSugerida({ url: datos.imagen, fuente: datos.fuente });
     setSugerencia({ estado: 'sugerido', datos, completados });
+  }
+  function elegirDelCatalogo(p) {
+    clearTimeout(temporizador.current);
+    if (p.codigo) { cambiar(setCodigo)(p.codigo); ultimaBusqueda.current = p.codigo; }
+    aplicarDatos({ ...p, fuente: 'Catálogo de productos' }, true);
   }
 
   useLectorCodigo(valor => {
@@ -270,7 +283,8 @@ export default function AltaRapidaProducto({
       <div className="ap-fila">
         <label className="ap-campo ap-ancho">
           Nombre del producto
-          <input aria-label="Nombre del producto" maxLength={200} value={nombre} onChange={e => cambiarNombre(e.target.value)} placeholder={rubro.ejemploNombre} />
+          <input aria-label="Nombre del producto" maxLength={200} value={nombre} onChange={e => cambiarNombre(e.target.value)} placeholder={rubro.ejemploNombre} autoComplete="off" />
+          {modo === 'catalogo' && <SugerenciasCatalogo texto={nombre} activo={!codigo.trim()} onElegir={elegirDelCatalogo} />}
         </label>
         {modo === 'catalogo' && (
           <label className="ap-campo">
@@ -291,9 +305,9 @@ export default function AltaRapidaProducto({
         <p className="ap-detectado" role="status" aria-live="polite">
           <Sparkles size={14} />
           {sugerencia.estado === 'buscando' && 'Buscando datos del código…'}
-          {sugerencia.estado === 'sin-datos' && 'No encontramos datos públicos para este código. Completá el nombre a mano.'}
+          {sugerencia.estado === 'sin-datos' && 'No encontramos este código en el catálogo ni en internet. Completá el nombre a mano.'}
           {sugerencia.estado === 'sugerido' && (sugerencia.completados.length
-            ? `Completamos ${sugerencia.completados.join(' y ')} con datos de ${sugerencia.datos.fuente}. Revisalos antes de guardar.`
+            ? `Completamos ${sugerencia.completados.map(c => c === 'categoria' ? 'categoría' : c).join(', ').replace(/, ([^,]*)$/, ' y $1')} con datos de ${sugerencia.datos.fuente}. Revisalos antes de guardar.`
             : `${sugerencia.datos.fuente} sugiere "${sugerencia.datos.nombre}". No cambiamos lo que ya escribiste.`)}
           {sugerencia.estado === 'sugerido' && !sugerencia.completados.includes('nombre') && nombre !== sugerencia.datos.nombre && (
             <button type="button" className="ap-link" onClick={() => cambiarNombre(sugerencia.datos.nombre)}>usar nombre sugerido</button>

@@ -11,6 +11,7 @@ import SelectorProveedor from './SelectorProveedor';
 import FotoProducto from './FotoProducto';
 import { useLectorCodigo } from '../services/lectorCodigo';
 import { buscarDatosCodigo, codigoBuscable, productoConCodigo } from '../services/buscarCodigoBarras';
+import SugerenciasCatalogo from './SugerenciasCatalogo';
 import { nombreProducto } from '../services/productoDescripcion';
 import { apiFetch } from '../services/api';
 
@@ -163,14 +164,18 @@ const recibirCodigo = codigo => {
     const datos = await buscarDatosCodigo(c, usuario?.forrajeria?.rubro);
     if (ultimaBusqueda.current !== c) return; // cambiaron el código mientras se buscaba
     if (!datos) { setAvisoCodigo({ estado: 'sin-datos' }); return; }
+    aplicarDatos(datos);
+  }
 
-    // Solo se completan los campos vacíos; nunca precios, costos ni stock.
-    const vacio = campo => !String(fActual.current[campo] || '').trim();
-    const completados = ['nombre', 'marca'].filter(campo => datos[campo] && vacio(campo));
+  // Solo se completan los campos vacíos; nunca precios, costos ni stock. "General" cuenta como categoría vacía.
+  // conNombre: al elegir del catálogo lo escrito era solo para buscar ("pure"), así que el nombre se reemplaza.
+  function aplicarDatos(datos, conNombre = false) {
+    const vacio = campo => !String(fActual.current[campo] || '').trim() || (campo === 'categoria' && fActual.current.categoria === 'General');
+    const completados = ['nombre', 'marca', 'categoria'].filter(campo => datos[campo] && (vacio(campo) || (conNombre && campo === 'nombre')));
     if (completados.length) {
       setF(actual => {
         const nuevo = { ...actual };
-        for (const campo of completados) if (!String(actual[campo] || '').trim()) nuevo[campo] = datos[campo];
+        for (const campo of completados) if ((conNombre && campo === 'nombre') || !String(actual[campo] || '').trim() || (campo === 'categoria' && actual.categoria === 'General')) nuevo[campo] = datos[campo];
         return nuevo;
       });
     }
@@ -477,7 +482,15 @@ const recibirCodigo = codigo => {
             required
             value={f.nombre || ""}
             onChange={e => set("nombre", e.target.value)}
+            autoComplete="off"
           />
+          {!edit && <SugerenciasCatalogo texto={f.nombre} activo={!String(f.codigo || '').trim()} onElegir={p => {
+            clearTimeout(temporizador.current);
+            if (p.codigo) { set("codigo", p.codigo); ultimaBusqueda.current = p.codigo; }
+            aplicarDatos({ ...p, fuente: 'Catálogo de productos' }, true);
+            // Si el negocio ya tiene un producto con ese código, se avisa (como al escanearlo).
+            catalogoCompleto().then(lista => { const existente = p.codigo && productoConCodigo(lista, p.codigo, producto.id); if (existente && ultimaBusqueda.current === p.codigo) setAvisoCodigo({ estado: 'existe', producto: existente }); });
+          }} />}
 
        {/* Los datos físicos se definen en la carga de inventario,
     según el tipo comercial seleccionado. */}
@@ -523,7 +536,7 @@ const recibirCodigo = codigo => {
             {avisoCodigo.estado === 'sugerido' && <>
               <span>
                 {avisoCodigo.completados.length
-                  ? <>Completamos {avisoCodigo.completados.join(' y ')} con datos de {avisoCodigo.datos.fuente}. Revisalos antes de guardar.</>
+                  ? <>Completamos {avisoCodigo.completados.map(c => c === 'categoria' ? 'categoría' : c).join(', ').replace(/, ([^,]*)$/, ' y $1')} con datos de {avisoCodigo.datos.fuente}. Revisalos antes de guardar.</>
                   : <>{avisoCodigo.datos.fuente} sugiere <b>{avisoCodigo.datos.nombre}</b>. No cambiamos lo que ya escribiste.</>}
               </span>
               {!avisoCodigo.completados.includes('nombre') && f.nombre !== avisoCodigo.datos.nombre && (
@@ -532,7 +545,7 @@ const recibirCodigo = codigo => {
                 </button>
               )}
             </>}
-            {avisoCodigo.estado === 'sin-datos' && <span>No encontramos datos públicos para este código. Completá el nombre a mano.</span>}
+            {avisoCodigo.estado === 'sin-datos' && <span>No encontramos este código en el catálogo ni en internet. Completá el nombre a mano.</span>}
           </div>
         )}
 

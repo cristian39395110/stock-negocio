@@ -1,4 +1,5 @@
 import { buscarDuplicados } from './plantillasProducto';
+import { apiFetch } from './api';
 
 // Bases públicas y gratuitas de la familia Open Food Facts (sin clave, permiten
 // consultas desde el navegador). Solo se envía el número del código.
@@ -74,7 +75,26 @@ async function consultar(fuente, codigo, signal) {
 }
 
 /**
- * Busca datos sugeridos para un código en las bases públicas.
+ * Catálogo de referencia del sistema (cargado por el administrador, sin precios): se consulta primero.
+ * Devuelve { nombre, marca, imagen, fuente, categoria, contenido } o null. Nunca lanza error.
+ */
+export async function buscarEnCatalogo(codigo) {
+  try {
+    const r = await apiFetch(`/catalogo-referencia/codigo/${encodeURIComponent(codigo)}`);
+    const p = r?.producto;
+    if (!p?.nombre) return null;
+    return { nombre: p.nombre.slice(0, 200), marca: (p.marca || '').slice(0, 100), imagen: p.imagen || null, categoria: p.categoria || '', contenido: p.contenido || '', fuente: 'Catálogo de productos' };
+  } catch { return null; }
+}
+
+/** Productos del catálogo de referencia que coinciden con lo escrito ("pure", "fideos marolio"). */
+export async function buscarNombreEnCatalogo(texto) {
+  try { return (await apiFetch(`/catalogo-referencia?q=${encodeURIComponent(texto)}&limite=6`))?.productos || []; }
+  catch { return []; }
+}
+
+/**
+ * Busca datos sugeridos para un código: primero en el catálogo del sistema y después en las bases públicas.
  * Devuelve { nombre, marca, imagen, fuente } o null si no hay datos (o no hay internet).
  * Nunca lanza error: si una base falla o tarda, se sigue sin ella.
  */
@@ -82,6 +102,8 @@ export async function buscarDatosCodigo(codigo, rubro, { secuencial = false } = 
   const c = texto(codigo);
   if (!codigoBuscable(c) || !navigator.onLine) return null;
   if (memoria.has(c)) return memoria.get(c);
+  const propio = await buscarEnCatalogo(c);
+  if (propio) { memoria.set(c, propio); return propio; }
 
   const control = new AbortController();
   const reloj = setTimeout(() => control.abort(), secuencial ? TIEMPO_MAX_MS * 2 : TIEMPO_MAX_MS);

@@ -5,3 +5,4 @@ aplicarConfiguracionSistema.js
 aplicarFiados.js
 aplicarFacturacion.js
 aplicarPromotores.js
+aplicarCatalogoReferencia.js

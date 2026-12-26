@@ -14,3 +14,4 @@ backend/imagenes-productos/
 respaldos/
 deploy/paquetes/
 **/.env
+backend/uploads/test_fixtures/comercio-*.xlsx

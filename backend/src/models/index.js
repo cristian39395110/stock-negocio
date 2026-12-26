@@ -118,7 +118,11 @@ Forrajeria.belongsTo(Usuario, { foreignKey: "promotorId", as: "promotor", constr
 ComisionPromotor.belongsTo(Forrajeria, { foreignKey: "forrajeriaId", as: "forrajeria", constraints: false });
 ComisionPromotor.belongsTo(Usuario, { foreignKey: "promotorId", as: "promotor", constraints: false });
 
+// Catálogo de referencia (uno solo para todos los negocios, sin precios).
+const CatalogoReferencia=require('./CatalogoReferencia');
+
 module.exports = {
+  CatalogoReferencia,
   PresentacionProducto,CodigoProducto,EnvaseInventario,PromocionItem,
   ClienteCuenta,ItemCuenta,PagoCuenta,PlazoCuenta,
   ConfiguracionFiscal,ComprobanteFiscal,

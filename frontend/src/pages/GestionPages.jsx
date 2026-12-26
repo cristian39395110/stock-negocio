@@ -5,6 +5,7 @@ import '../styles/admin.css';
 import '../styles/promotores.css';
 import { useAuth } from '../context/AuthContext';
 import RankingPromotores from '../components/RankingPromotores';
+import '../styles/catalogoReferencia.css';
 const money = n => Number(n || 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
 const date = d => d ? new Date(d).toLocaleString('es-AR',{hourCycle:'h23'}) : '—';
 const soloFecha = d => d ? new Date(d).toLocaleDateString('es-AR') : '—';
@@ -433,6 +434,43 @@ function PestanaPromotores({ datos, action }) {
   </>;
 }
 
+// ---------- Catálogo de productos (referencia para todos los negocios, sin precios) ----------
+function PestanaCatalogo() {
+  const resumen = useData('/catalogo-referencia/resumen');
+  const [archivo, setArchivo] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [resultado, setResultado] = useState(null);
+  async function subir(e) {
+    e.preventDefault();
+    if (!archivo) return;
+    setBusy(true); setError(''); setResultado(null);
+    try {
+      const body = new FormData(); body.append('archivo', archivo);
+      setResultado(await apiFetch('/catalogo-referencia/importacion', { method: 'POST', body }));
+      setArchivo(null); e.target.reset(); await resumen.load();
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+  const r = resumen.data;
+  return <div className="cr-panel">
+    <p className="muted" style={{ margin: 0 }}>Productos conocidos que completan solos los datos cuando un negocio carga un producto nuevo: escanea el código o escribe «puré» y aparecen nombre, marca, categoría y foto. <strong>No tiene precios</strong>: cada negocio pone los suyos.</p>
+    <div className="cr-numeros">
+      <div><strong>{r ? r.total.toLocaleString('es-AR') : '…'}</strong><small>productos en el catálogo</small></div>
+      <div><strong>{r ? r.conFoto.toLocaleString('es-AR') : '…'}</strong><small>con foto</small></div>
+      <div><strong style={{ fontSize: 16 }}>{r?.actualizado ? date(r.actualizado) : '—'}</strong><small>última actualización</small></div>
+    </div>
+    <form className="panel" onSubmit={subir} style={{ display: 'grid', gap: 10 }}>
+      <strong>Subir o actualizar el catálogo</strong>
+      <small className="muted">Planilla .xlsx o .csv con las columnas: <b>Código de barras</b>, <b>Nombre</b>, Marca, Contenido, Categoría y Foto (enlace). Los productos que ya estaban se actualizan; no se borra ninguno. Las fotos se bajan una sola vez.</small>
+      <input type="file" accept=".xlsx,.xls,.csv" onChange={e => setArchivo(e.target.files?.[0] || null)} aria-label="Planilla del catálogo" />
+      <div><button className="btn btn-primary" disabled={!archivo || busy}>{busy ? 'Cargando… (con fotos puede tardar unos minutos)' : 'Subir catálogo'}</button></div>
+    </form>
+    <ErrorMessage error={error || resumen.error} />
+    {resultado && <div className="panel" role="status" style={{ display: 'grid', gap: 8 }}>
+      <strong className="success" style={{ margin: 0 }}>{resultado.mensaje}</strong>
+      <span>{resultado.actualizados.toLocaleString('es-AR')} actualizados · fotos: {resultado.fotos.bajadas} nuevas, {resultado.fotos.yaEstaban} ya estaban{resultado.fotos.fallidas ? `, ${resultado.fotos.fallidas} no se pudieron bajar` : ''}.</span>
+      {resultado.erroresTotal > 0 && <><small>{resultado.erroresTotal} avisos{resultado.erroresTotal > resultado.errores.length ? ` (se muestran los primeros ${resultado.errores.length})` : ''}:</small><ul className="cr-errores">{resultado.errores.map((t, i) => <li key={i}>{t}</li>)}</ul></>}
+    </div>}
+  </div>;
+}
+
 export function AdminPage() {
   const { entrarAMirar } = useAuth();
   const lista = useData('/superadmin/forrajerias');
@@ -485,11 +523,12 @@ export function AdminPage() {
     <div className="prm-tabs" role="tablist" aria-label="Secciones">
       <button type="button" role="tab" aria-selected={pestana === 'negocios'} onClick={() => setPestana('negocios')}>Negocios</button>
       <button type="button" role="tab" aria-selected={pestana === 'promotores'} onClick={() => setPestana('promotores')}>Promotores{pendientesComision > 0 ? ` · ${pendientesComision} a pagar` : ''}</button>
+      <button type="button" role="tab" aria-selected={pestana === 'catalogo'} onClick={() => setPestana('catalogo')}>Catálogo de productos</button>
     </div>
     <ErrorMessage error={lista.error || config.error || promos.error} />
     <EstadoRespaldo />
 
-    {pestana === 'promotores' ? <PestanaPromotores datos={promos.data} action={action} /> : <>
+    {pestana === 'catalogo' ? <PestanaCatalogo /> : pestana === 'promotores' ? <PestanaPromotores datos={promos.data} action={action} /> : <>
       <AvisosPruebas lista={promos.data?.pruebasRepetidas} />
       <VencenPronto negocios={negocios} mirar={mirar} />
 

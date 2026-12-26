@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { nombreProducto, coincideProducto } from '../services/productoDescripcion';
 import { useAuth } from '../context/AuthContext';
+import { buscarEnCatalogo } from '../services/buscarCodigoBarras';
 import { apiFetch } from '../services/api';
 import {
   autorizarOffline,
@@ -353,6 +354,12 @@ export default function VentasComercioPage() {
     if (!found.length) {
       setMessage('');
       setError(`El código ${code} no está cargado en ningún producto. Cargalo desde Productos.`);
+      // Si está en el catálogo de productos, se dice cuál es: al cargarlo con ese código se completa solo.
+      if ((esDueno || esSuperadmin) && /^\d{8,14}$/.test(code)) {
+        buscarEnCatalogo(code).then(p => {
+          if (p) setError(actual => String(actual || "").startsWith(`El código ${code} `) ? `El código ${code} no está cargado. Es «${p.nombre}»: cargalo en Productos → Alta rápida escaneándolo y se completa solo (nombre, marca y foto).` : actual);
+        });
+      }
       return false;
     }
     if (found.length > 1) {

@@ -58,6 +58,8 @@ app.use('/api/escaner',require('./routes/escanerRoutes'));
 app.use('/api/cobros-mp', require('./routes/cobrosMpRoutes'));
 app.use('/api/fiados', require('./routes/cuentaClienteRoutes'));
 app.use('/api/facturacion', require('./routes/facturacionRoutes'));
+// Catálogo de referencia: datos de productos conocidos para completar solos los productos nuevos (sin precios).
+app.use('/api/catalogo-referencia', require('./routes/catalogoReferenciaRoutes'));
 
 const frontendDist = path.resolve(__dirname, '../../frontend/dist');
 if (require('fs').existsSync(path.join(frontendDist, 'index.html'))) {
