@@ -5,7 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const XLSX = require('xlsx');
-const { CatalogoReferencia, Auditoria } = require('../models');
+const { Op } = require('sequelize');
+const { CatalogoReferencia, CatalogoDescarte, Producto, Auditoria } = require('../models');
 const { claveBusqueda, mejores, plegar } = require('./busquedaTexto');
 
 const DIRECTORIO = path.resolve(__dirname, '../../imagenes-productos/referencia');
@@ -168,10 +169,117 @@ async function buscar(q, limite = 8) {
 async function resumen() {
   const [total, conFoto, ultimo] = await Promise.all([
     CatalogoReferencia.count(),
-    CatalogoReferencia.count({ where: { imagen: { [require('sequelize').Op.ne]: null } } }),
+    CatalogoReferencia.count({ where: { imagen: { [Op.ne]: null } } }),
     CatalogoReferencia.max('updatedAt')
   ]);
   return { total, conFoto, actualizado: ultimo || null };
 }
 
-module.exports = { importar, porCodigo, buscar, resumen, invalidar, claveDe, urlPermitida, DIRECTORIO };
+/* ---------- Sugerencias: productos que cargaron los negocios y no están en el catálogo ---------- */
+// Se calculan en el momento a partir de los productos activos con código de barras. El superadministrador las
+// aprueba (pasan al catálogo, con la foto copiada) o las descarta (no se vuelven a sugerir). No se muestran precios
+// ni qué negocio lo cargó: solo cuántos negocios lo tienen.
+const RAIZ_FOTOS = path.resolve(__dirname, '../../imagenes-productos');
+const PREFIJO_FOTOS = '/api/imagenes-productos/';
+const contenidoDe = p => {
+  const n = Number(p.contenidoFisico);
+  return n > 0 && p.unidadMedida ? texto(`${String(n).replace('.', ',')} ${p.unidadMedida}`, 40) : '';
+};
+// Los EAN-13 que empiezan con 2 son códigos internos (balanza, góndola): cambian de un negocio a otro.
+const codigoDeComercio = c => c.clave.length === 13 && c.clave.startsWith('2');
+const fotoPropia = ruta => {
+  if (!ruta || !String(ruta).startsWith(PREFIJO_FOTOS) || String(ruta).startsWith(PREFIJO)) return null;
+  const nombre = path.basename(String(ruta));
+  return /^[\w-]+\.(jpg|png|webp)$/.test(nombre) ? path.join(RAIZ_FOTOS, nombre) : null;
+};
+
+async function productosConCodigo(clave) {
+  const where = { activo: true, codigo: { [Op.ne]: null } };
+  if (clave) where.codigo[Op.like] = `%${clave}`;
+  return Producto.findAll({ where, attributes: ['codigo', 'nombre', 'marca', 'categoria', 'imagen', 'contenidoFisico', 'unidadMedida', 'forrajeriaId', 'updatedAt'], raw: true });
+}
+// Agrupa por código: el nombre que más se repite, la foto de alguno que la tenga y cuántos negocios lo cargaron.
+function agrupar(productos, filtro) {
+  const grupos = new Map();
+  for (const p of productos) {
+    const c = claveDe(p.codigo);
+    if (!c || codigoDeComercio(c) || !filtro(c.clave)) continue;
+    const g = grupos.get(c.clave) || { clave: c.clave, codigo: c.codigo, negocios: new Set(), nombres: new Map(), productos: [] };
+    g.negocios.add(p.forrajeriaId);
+    const nombre = texto(p.nombre, 200);
+    if (nombre) g.nombres.set(nombre, (g.nombres.get(nombre) || 0) + 1);
+    g.productos.push(p);
+    grupos.set(c.clave, g);
+  }
+  return [...grupos.values()].filter(g => g.nombres.size).map(g => {
+    const nombres = [...g.nombres.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
+    const conFoto = g.productos.filter(p => p.imagen).sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))[0];
+    const base = g.productos.find(p => texto(p.nombre, 200) === nombres[0]);
+    const categoria = g.productos.map(p => texto(p.categoria, 100)).find(c => c && c !== 'General') || '';
+    return {
+      clave: g.clave, codigo: g.codigo, nombre: nombres[0], otrosNombres: nombres.slice(1, 4),
+      marca: texto(base.marca, 100), contenido: contenidoDe(base) || g.productos.map(contenidoDe).find(Boolean) || '',
+      categoria, imagen: conFoto?.imagen || null, negocios: g.negocios.size,
+      ultimo: g.productos.reduce((m, p) => (new Date(p.updatedAt) > m ? new Date(p.updatedAt) : m), new Date(0))
+    };
+  });
+}
+
+async function sugerencias(limite = 100) {
+  const [{ porClave }, descartes, productos] = await Promise.all([
+    cargar(), CatalogoDescarte.findAll({ attributes: ['clave'], raw: true }), productosConCodigo()
+  ]);
+  const descartados = new Set(descartes.map(d => d.clave));
+  const lista = agrupar(productos, clave => !porClave.has(clave) && !descartados.has(clave))
+    .sort((a, b) => b.negocios - a.negocios || (b.imagen ? 1 : 0) - (a.imagen ? 1 : 0) || b.ultimo - a.ultimo);
+  return { total: lista.length, sugerencias: lista.slice(0, Math.min(300, Math.max(1, limite))).map(({ ultimo, ...s }) => s) };
+}
+
+const error400 = (mensaje, status = 400) => Object.assign(new Error(mensaje), { status });
+
+// Agrega al catálogo lo que el superadministrador revisó (puede haber corregido nombre, marca, contenido o categoría).
+// La foto no viene del navegador: se toma del producto de algún negocio con ese código y se copia al catálogo,
+// así sigue estando aunque el negocio la cambie o la borre.
+async function aprobar(datos, usuarioId) {
+  const c = claveDe(datos?.codigo);
+  if (!c) throw error400('El código de barras no es válido.');
+  const nombre = texto(datos.nombre, 200);
+  if (!nombre) throw error400('Escribí el nombre del producto.');
+  if (await CatalogoReferencia.findOne({ where: { clave: c.clave }, attributes: ['id'] })) throw error400('Ese código ya está en el catálogo.', 409);
+  const [grupo] = agrupar(await productosConCodigo(c.clave), clave => clave === c.clave);
+  if (!grupo) throw error400('Ya no hay ningún negocio con ese producto.', 404);
+
+  let imagen = null, nuevaFoto = null;
+  if (datos.conFoto !== false && grupo.imagen) {
+    const origen = fotoPropia(grupo.imagen);
+    const b = origen ? await fs.promises.readFile(origen).catch(() => null) : null;
+    const ext = extension(b);
+    if (ext && b.length <= MAX_FOTO) {
+      const archivo = `${c.clave}-${crypto.createHash('sha256').update(b).digest('hex').slice(0, 10)}.${ext}`;
+      await fs.promises.mkdir(DIRECTORIO, { recursive: true });
+      nuevaFoto = path.join(DIRECTORIO, archivo);
+      await fs.promises.writeFile(nuevaFoto, b);
+      imagen = PREFIJO + archivo;
+    }
+  }
+  try {
+    await CatalogoReferencia.create({ clave: c.clave, codigo: grupo.codigo, nombre, marca: texto(datos.marca, 100), contenido: texto(datos.contenido, 40), categoria: texto(datos.categoria, 100), imagen });
+  } catch (e) {
+    if (nuevaFoto) await fs.promises.unlink(nuevaFoto).catch(() => {});
+    if (e.name === 'SequelizeUniqueConstraintError') throw error400('Ese código ya está en el catálogo.', 409);
+    throw e;
+  }
+  await CatalogoDescarte.destroy({ where: { clave: c.clave } });
+  invalidar();
+  await Auditoria.create({ forrajeriaId: null, usuarioId, accion: 'catalogo_referencia_aprobar', modulo: 'catalogo_referencia', detalles: JSON.stringify({ codigo: grupo.codigo, nombre, conFoto: !!imagen }) }).catch(() => {});
+  return publico({ codigo: grupo.codigo, nombre, marca: texto(datos.marca, 100), contenido: texto(datos.contenido, 40), categoria: texto(datos.categoria, 100), imagen });
+}
+
+async function descartar(datos, usuarioId) {
+  const c = claveDe(datos?.codigo);
+  if (!c) throw error400('El código de barras no es válido.');
+  await CatalogoDescarte.findOrCreate({ where: { clave: c.clave }, defaults: { clave: c.clave, nombre: texto(datos.nombre, 200) } });
+  await Auditoria.create({ forrajeriaId: null, usuarioId, accion: 'catalogo_referencia_descartar', modulo: 'catalogo_referencia', detalles: JSON.stringify({ codigo: c.codigo }) }).catch(() => {});
+}
+
+module.exports = { importar, porCodigo, buscar, resumen, sugerencias, aprobar, descartar, invalidar, claveDe, urlPermitida, DIRECTORIO };

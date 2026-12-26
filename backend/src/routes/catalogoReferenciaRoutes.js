@@ -21,6 +21,15 @@ router.get('/', permitirRoles('dueño', 'superadmin'), envolver(async (req, res)
 }));
 
 router.get('/resumen', permitirRoles('superadmin'), envolver(async (req, res) => res.json({ ok: true, ...(await servicio.resumen()) })));
+router.get('/sugerencias', permitirRoles('superadmin'), envolver(async (req, res) => res.json({ ok: true, ...(await servicio.sugerencias(Number(req.query.limite) || 100)) })));
+router.post('/sugerencias/aprobar', permitirRoles('superadmin'), envolver(async (req, res) => {
+  const producto = await servicio.aprobar(req.body, req.usuario.id);
+  res.json({ ok: true, mensaje: `«${producto.nombre}» quedó en el catálogo.`, producto });
+}));
+router.post('/sugerencias/descartar', permitirRoles('superadmin'), envolver(async (req, res) => {
+  await servicio.descartar(req.body, req.usuario.id);
+  res.json({ ok: true, mensaje: 'Descartado: no se vuelve a sugerir.' });
+}));
 router.post('/importacion', permitirRoles('superadmin'), (req, res, next) => recibir(req, res, async error => {
   if (error) return res.status(400).json({ ok: false, mensaje: error.code === 'LIMIT_FILE_SIZE' ? 'La planilla pesa más de 20 MB.' : 'No se pudo recibir la planilla.' });
   if (!req.file) return res.status(400).json({ ok: false, mensaje: 'Elegí la planilla del catálogo.' });

@@ -9,7 +9,7 @@ require('./soloBasePruebas');
 const bcrypt = require('bcryptjs');
 const XLSX = require('xlsx');
 const sequelize = require('../src/config/database');
-const { Usuario, Forrajeria, CatalogoReferencia } = require('../src/models');
+const { Usuario, Forrajeria, CatalogoReferencia, CatalogoDescarte, Producto } = require('../src/models');
 const { distancia, mejores, claveBusqueda } = require('../src/services/busquedaTexto');
 const { DIRECTORIO, invalidar } = require('../src/services/catalogoReferenciaService');
 const app = require('../src/app');
@@ -95,6 +95,49 @@ const subir = (token, buffer) => { const f = new FormData(); f.append('archivo',
   igual([resumen.total >= 3, resumen.conFoto >= 1], [true, true], 'el resumen cuenta productos y fotos');
   igual((await pedir('/catalogo-referencia/resumen', { token: dueno })).status, 403, 'el resumen es solo del superadmin');
   igual((await subir(sa, planilla([['Nada', 'Otra'], ['1', '2']]))).status, 400, 'una planilla sin las columnas se rechaza');
+
+  console.log('\n[5] Sugerencias: lo que cargan los negocios y el catálogo no tiene');
+  const otro = await Forrajeria.create({ nombre: `Despensa ${s}`, ...vigencia });
+  const codigoNuevo = `7795${String(s).slice(-9)}`, codigoRaro = `7796${String(s).slice(-9)}`, codigoBalanza = `2${String(s).slice(-12).padStart(12, '0')}`;
+  const RAIZ = path.resolve(DIRECTORIO, '..');
+  const fotoNegocio = `${otro.id}-prueba-${s}.png`;
+  await fs.promises.mkdir(RAIZ, { recursive: true });
+  await fs.promises.writeFile(path.join(RAIZ, fotoNegocio), PNG);
+  const creados = await Promise.all([
+    Producto.create({ forrajeriaId: negocio.id, nombre: 'Galletitas Criollitas 300 g', codigo: codigoNuevo, categoria: 'Galletitas', costo: 1234 }),
+    Producto.create({ forrajeriaId: otro.id, nombre: 'Galletitas Criollitas 300 g', codigo: `0${codigoNuevo}`, categoria: 'General', costo: 999, imagen: `/api/imagenes-productos/${fotoNegocio}` }),
+    Producto.create({ forrajeriaId: otro.id, nombre: 'criollitas x3', codigo: codigoNuevo, categoria: 'General', costo: 999 }),
+    Producto.create({ forrajeriaId: otro.id, nombre: 'Cosa rara', codigo: codigoRaro, costo: 50 }),
+    Producto.create({ forrajeriaId: otro.id, nombre: 'Queso por kilo', codigo: codigoBalanza, costo: 50 }),
+    Producto.create({ forrajeriaId: otro.id, nombre: 'Puré que ya está', codigo: codigoPure, costo: 50 })
+  ]);
+  igual((await pedir('/catalogo-referencia/sugerencias', { token: dueno })).status, 403, 'el dueño no ve las sugerencias');
+  igual((await pedir('/catalogo-referencia/sugerencias/aprobar', { token: dueno, method: 'POST', body: { codigo: codigoNuevo, nombre: 'x' } })).status, 403, 'el dueño no puede aprobar');
+  const sugeridas = async () => (await pedir('/catalogo-referencia/sugerencias?limite=300', { token: sa })).sugerencias;
+  let lista = await sugeridas();
+  const sug = lista.find(x => x.clave === codigoNuevo);
+  igual([sug?.nombre, sug?.negocios, sug?.categoria, sug?.otrosNombres], ['Galletitas Criollitas 300 g', 2, 'Galletitas', ['criollitas x3']], 'sugiere el nombre más repetido y cuenta 2 negocios');
+  igual(sug.imagen, `/api/imagenes-productos/${fotoNegocio}`, 'trae la foto de un negocio');
+  igual(/precio|costo|forrajeria/i.test(JSON.stringify(lista)), false, 'no muestra precios, costos ni qué negocio');
+  igual([codigoBalanza, codigoPure].map(c => lista.some(x => x.clave === c.replace(/^0+/, ''))), [false, false], 'no sugiere códigos de balanza ni lo que ya está');
+
+  const r5 = await pedir('/catalogo-referencia/sugerencias/aprobar', { token: sa, method: 'POST', body: { codigo: sug.codigo, nombre: 'Galletitas Criollitas 3 × 100 g', marca: 'Criollitas', contenido: '300 g', categoria: 'Galletitas', conFoto: true } });
+  igual([r5.status, r5.producto?.nombre], [200, 'Galletitas Criollitas 3 × 100 g'], 'aprobar la agrega con el nombre corregido');
+  const ya = (await pedir(`/catalogo-referencia/codigo/${codigoNuevo}`, { token: dueno })).producto;
+  igual([ya?.nombre, ya?.marca, ya?.imagen?.startsWith('/api/imagenes-productos/referencia/')], ['Galletitas Criollitas 3 × 100 g', 'Criollitas', true], 'a los negocios ya se les completa, con la foto copiada al catálogo');
+  igual(fs.existsSync(path.join(RAIZ, fotoNegocio)) && fs.existsSync(path.join(DIRECTORIO, path.basename(ya.imagen))), true, 'la foto del negocio sigue y el catálogo tiene su copia');
+  igual((await pedir('/catalogo-referencia/sugerencias/aprobar', { token: sa, method: 'POST', body: { codigo: codigoNuevo, nombre: 'Otra vez' } })).status, 409, 'aprobar dos veces no duplica');
+  igual((await pedir('/catalogo-referencia/sugerencias/aprobar', { token: sa, method: 'POST', body: { codigo: '12', nombre: 'x' } })).status, 400, 'un código inválido se rechaza');
+  igual((await pedir('/catalogo-referencia/sugerencias/aprobar', { token: sa, method: 'POST', body: { codigo: codigoRaro, nombre: '  ' } })).status, 400, 'sin nombre no se agrega');
+  igual((await pedir('/catalogo-referencia/sugerencias/descartar', { token: sa, method: 'POST', body: { codigo: codigoRaro, nombre: 'Cosa rara' } })).status, 200, 'descartar responde bien');
+  lista = await sugeridas();
+  igual([codigoNuevo, codigoRaro].map(c => lista.some(x => x.clave === c)), [false, false], 'lo aprobado y lo descartado ya no se sugieren');
+  igual(await Producto.count({ where: { id: creados.map(p => p.id) } }), creados.length, 'los productos de los negocios no se tocan');
+  await Producto.destroy({ where: { id: creados.map(p => p.id) } });
+  await CatalogoDescarte.destroy({ where: { clave: codigoRaro } });
+  await CatalogoReferencia.destroy({ where: { clave: codigoNuevo } });
+  await fs.promises.unlink(path.join(RAIZ, fotoNegocio)).catch(() => {});
+  await fs.promises.unlink(path.join(DIRECTORIO, path.basename(ya.imagen))).catch(() => {});
 
   // Limpieza: las fotos de prueba y las filas creadas.
   const claves = [codigoPure, codigoFideo, codigoYerba].map(c => c.replace(/^0+/, ''));

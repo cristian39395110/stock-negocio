@@ -1,5 +1,5 @@
 -- Estructura de la base de Control de stock (sin datos).
--- Generado por deploy/generar-esquema.js el 2026-11-18T14:17:06.569Z desde la base local.
+-- Generado por deploy/generar-esquema.js el 2026-12-26T15:37:07.832Z desde la base local.
 -- Solo crea tablas que no existan: no borra ni modifica nada.
 
 

@@ -435,6 +435,56 @@ function PestanaPromotores({ datos, action }) {
 }
 
 // ---------- Catálogo de productos (referencia para todos los negocios, sin precios) ----------
+// Productos que cargaron los negocios con un código que el catálogo no tiene. Se revisan y se agregan con un clic.
+function SugerenciaFila({ s, onListo }) {
+  const [d, setD] = useState({ nombre: s.nombre, marca: s.marca, contenido: s.contenido, categoria: s.categoria, conFoto: !!s.imagen });
+  const [busy, setBusy] = useState(''), [error, setError] = useState('');
+  const campo = k => e => setD(v => ({ ...v, [k]: e.target.value }));
+  async function hacer(accion) {
+    setBusy(accion); setError('');
+    try {
+      const r = await apiFetch(`/catalogo-referencia/sugerencias/${accion}`, { method: 'POST', body: JSON.stringify({ codigo: s.codigo, ...d }) });
+      onListo(s.clave, r.mensaje, accion === 'aprobar');
+    } catch (e) { setError(e.message); setBusy(''); }
+  }
+  return <div className="cr-sug">
+    <span className="cr-sug-foto">{s.imagen && d.conFoto ? <img src={s.imagen} alt="" loading="lazy" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} /> : <small>Sin foto</small>}</span>
+    <div className="cr-sug-datos">
+      <input aria-label="Nombre" value={d.nombre} maxLength={200} onChange={campo('nombre')} />
+      <div className="cr-sug-fila">
+        <input aria-label="Marca" placeholder="Marca" value={d.marca} maxLength={100} onChange={campo('marca')} />
+        <input aria-label="Contenido" placeholder="Contenido (500 g)" value={d.contenido} maxLength={40} onChange={campo('contenido')} />
+        <input aria-label="Categoría" placeholder="Categoría" value={d.categoria} maxLength={100} onChange={campo('categoria')} />
+      </div>
+      <small className="muted">Código {s.codigo} · {s.negocios === 1 ? 'lo cargó 1 negocio' : `lo cargaron ${s.negocios} negocios`}{s.otrosNombres.length ? ` · también lo llamaron: ${s.otrosNombres.join(' / ')}` : ''}</small>
+      {s.imagen && <label className="cr-sug-check"><input type="checkbox" checked={d.conFoto} onChange={e => setD(v => ({ ...v, conFoto: e.target.checked }))} /> Usar esta foto</label>}
+      {error && <small className="error" role="alert">{error}</small>}
+    </div>
+    <div className="cr-sug-botones">
+      <button type="button" className="btn btn-primary" disabled={!!busy || !d.nombre.trim()} onClick={() => hacer('aprobar')}>{busy === 'aprobar' ? 'Agregando…' : 'Agregar al catálogo'}</button>
+      <button type="button" className="btn" disabled={!!busy} onClick={() => hacer('descartar')}>{busy === 'descartar' ? 'Descartando…' : 'Descartar'}</button>
+    </div>
+  </div>;
+}
+function SugerenciasNegocios({ onCambio }) {
+  const datos = useData('/catalogo-referencia/sugerencias');
+  const [hechos, setHechos] = useState([]), [aviso, setAviso] = useState('');
+  const lista = (datos.data?.sugerencias || []).filter(s => !hechos.includes(s.clave));
+  const total = Math.max(0, (datos.data?.total || 0) - hechos.length);
+  function listo(clave, mensaje, agregado) {
+    setHechos(h => [...h, clave]); setAviso(mensaje);
+    if (agregado) onCambio();
+  }
+  return <section className="panel" style={{ display: 'grid', gap: 10 }}>
+    <strong>Sugerencias de los negocios {datos.data ? `(${total})` : ''}</strong>
+    <small className="muted">Productos con código de barras que cargaron los negocios y que el catálogo no tiene. Revisá el nombre y agregalo para que a los demás negocios se les complete solo. Se ve cuántos negocios lo cargaron, nunca cuáles ni sus precios.</small>
+    {aviso && <small className="success" role="status" style={{ margin: 0 }}>{aviso}</small>}
+    <ErrorMessage error={datos.error} />
+    {datos.data && !lista.length && <small className="muted">No hay sugerencias nuevas.</small>}
+    {lista.map(s => <SugerenciaFila key={s.clave} s={s} onListo={listo} />)}
+    {total > lista.length && lista.length > 0 && <small className="muted">Se muestran {lista.length} de {total}. <button type="button" className="btn" onClick={() => { setHechos([]); datos.load(); }}>Ver más</button></small>}
+  </section>;
+}
 function PestanaCatalogo() {
   const resumen = useData('/catalogo-referencia/resumen');
   const [archivo, setArchivo] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [resultado, setResultado] = useState(null);
@@ -468,6 +518,7 @@ function PestanaCatalogo() {
       <span>{resultado.actualizados.toLocaleString('es-AR')} actualizados · fotos: {resultado.fotos.bajadas} nuevas, {resultado.fotos.yaEstaban} ya estaban{resultado.fotos.fallidas ? `, ${resultado.fotos.fallidas} no se pudieron bajar` : ''}.</span>
       {resultado.erroresTotal > 0 && <><small>{resultado.erroresTotal} avisos{resultado.erroresTotal > resultado.errores.length ? ` (se muestran los primeros ${resultado.errores.length})` : ''}:</small><ul className="cr-errores">{resultado.errores.map((t, i) => <li key={i}>{t}</li>)}</ul></>}
     </div>}
+    <SugerenciasNegocios onCambio={resumen.load} />
   </div>;
 }
 

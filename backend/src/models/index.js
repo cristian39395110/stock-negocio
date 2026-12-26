@@ -120,9 +120,11 @@ ComisionPromotor.belongsTo(Usuario, { foreignKey: "promotorId", as: "promotor", 
 
 // Catálogo de referencia (uno solo para todos los negocios, sin precios).
 const CatalogoReferencia=require('./CatalogoReferencia');
+const CatalogoDescarte=require('./CatalogoDescarte');
 
 module.exports = {
   CatalogoReferencia,
+  CatalogoDescarte,
   PresentacionProducto,CodigoProducto,EnvaseInventario,PromocionItem,
   ClienteCuenta,ItemCuenta,PagoCuenta,PlazoCuenta,
   ConfiguracionFiscal,ComprobanteFiscal,
