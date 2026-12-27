@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Scale, Banknote, X } from 'lucide-react';
+import { AlertTriangle, Scale, Banknote, X } from 'lucide-react';
 import { money } from './ComercioUI';
 import { nombreProducto } from '../services/productoDescripcion';
 import {
+  esSuelto,
+  textoSuelto,
   etiquetaUnidad,
   formatoCantidad,
   porImporte,
@@ -17,6 +19,7 @@ export default function VentaFraccionada({
   producto,
   presentacion,
   disponible,
+  enCarrito = 0,
   cantidadInicial,
   onConfirmar,
   onCerrar
@@ -86,7 +89,7 @@ export default function VentaFraccionada({
         <header>
           <div>
             <strong>{nombreProducto(producto)}</strong>
-            <small>{presentacion.nombre}</small>
+            <small>{esSuelto(producto, presentacion) ? textoSuelto(producto, presentacion).nombre : presentacion.nombre}</small>
           </div>
           <button type="button" className="vf-cerrar" aria-label="Cerrar" onClick={onCerrar}><X size={18} /></button>
         </header>
@@ -162,6 +165,15 @@ export default function VentaFraccionada({
             </span>
           ) : r.error && !r.base ? (
             <span>{r.error}</span>
+          ) : r.error ? (
+            // El único error que trae la cantidad calculada es que no alcanza el stock.
+            <div className="vf-falta" role="alert">
+              <AlertTriangle size={26} aria-hidden="true" />
+              <div>
+                <strong>Pusiste {formatoCantidad(r.base, unidadBase)} y {enCarrito > 0 ? 'quedan' : 'hay'} {formatoCantidad(disponible, unidadBase)}</strong>
+                <span>{enCarrito > 0 ? `Ya hay ${formatoCantidad(enCarrito, unidadBase)} de este producto en el carrito. ` : ''}Corregí la cantidad para poder agregarlo.</span>
+              </div>
+            </div>
           ) : (
             <>
               <div className="vf-linea">
@@ -175,7 +187,6 @@ export default function VentaFraccionada({
                   El peso se redondeó al {tipo === 'litro' ? 'ml' : 'gramo'}: se cobrará {money(r.total)} en lugar de {money(importe)}.
                 </small>
               )}
-              {r.error && <small className="vf-aviso">{r.error}</small>}
             </>
           )}
         </div>

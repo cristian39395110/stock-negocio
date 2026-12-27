@@ -19,7 +19,7 @@ Programa de control de stock para varios negocios (forrajerías, almacenes, kios
   ```
 - Suite completa desde la raíz: `DB_NAME=forrajeria_test node scripts/test.js`. `testImportadorYPrecios` Caso 13 (leer una tabla dentro de un PDF) ya fallaba antes de 2026-12-26 y no tiene que ver con el catálogo.
 - Pantalla de Ventas completa (navegador + backend real, 1 minuto): preparar la base y después `cd frontend && node node_modules/vite/bin/vite.js build && DB_NAME=forrajeria_test_<algo> NODE_ENV=test node tests/testVentasMostrador.cjs`. Deja capturas en `frontend/test-results/mostrador`.
-- Modo fácil, llegó mercadería, precios, fotos y permisos (navegador + backend real; el súper y la IA son simulados): `node tests/testModoFacil.cjs <parte>` desde `frontend`, con `ventas`, `mercaderia`, `precios`, `permisos` o `pantallas`. Se pueden correr a la vez si cada una usa su propia base. Capturas en `frontend/test-results/facil`.
+- Modo fácil, llegó mercadería, precios, fotos y permisos (navegador + backend real; el súper y la IA son simulados): `node tests/testModoFacil.cjs <parte>` desde `frontend`, con `ventas`, `mercaderia`, `precios`, `permisos` o `pantallas`. Se pueden correr a la vez si cada una usa su propia base. No correrlas junto con `correrPantallas.mjs`, que recompila `dist` mientras tanto. Capturas en `frontend/test-results/facil`.
 - Pruebas viejas que ya fallaban antes de 2026-12-27 y siguen igual: en `frontend/tests`, testCaja, testCargaFraccionada, testBolsasBidonesPersistencia, testModulosCompletos, testEscanerCarrito, testMixtoProveedoresTipos, testPreciosPromosRemitos y testProveedoresProductos (buscan pantallas o textos que ya cambiaron); en `backend/tests`, testAltaRapida, testRemitosIA y testEliminarNegocio.
 - Compilar el frontend: `cd frontend && node node_modules/vite/bin/vite.js build`.
 
@@ -81,6 +81,8 @@ Cuando un negocio escanea un código o escribe un nombre (por ejemplo "pure"), s
 - Desde 900 px el carrito va fijo a la derecha; la barra verde es solo para pantallas más chicas.
 - "Paga con" y el vuelto son una ayuda en pantalla: no se mandan al servidor. A la caja entra el total de la venta.
 - Fotos de productos: `object-fit: scale-down` con fondo blanco (entera y sin agrandar las chicas).
+- Productos sueltos (kg o litro, `esSuelto` en `services/ventaFraccionada.js`): "Agregar" abre la ventana de peso/importe y en el carrito la cantidad es un botón con unidad ("350 g"), nunca un campo editable. El stock se sigue guardando en kilos. Metros y unidades siguen como siempre. Prueba: `node tests/correrPantallas.mjs tests/ventaSuelta.spec.cjs` desde `frontend`.
+- Vender sin stock está bloqueado en la pantalla y en el servidor. Sin internet se permite a propósito: el stock se controla al sincronizar.
 - El ticket (`services/ticketVenta.js`) no es factura; la factura electrónica va aparte (`ComprobanteVista`).
 
 ## Modo fácil
@@ -101,7 +103,7 @@ Cuando un negocio escanea un código o escribe un nombre (por ejemplo "pure"), s
 ## Estado al 2026-12-27
 - Commits: d675226 (estado inicial), 2878a57 (catálogo), d9c8b65 (sugerencias), a4d8a65 (primero el súper).
 - Ya subido al VPS: el catálogo (2878a57), con la migración `aplicarCatalogoReferencia.js`.
-- Terminado y sin subir al VPS: 61995ab (mejoras de Ventas) y el modo fácil. La migración `aplicarModoFacil.js` agrega solo `usuarios.modoFacil`. En la PC del dueño hay que correrla también: `node scripts/aplicarModoFacil.js --aplicar` desde `backend`.
+- Terminado y sin subir al VPS: 61995ab (mejoras de Ventas), el modo fácil y la venta de sueltos por peso (solo pantalla, sin cambios en la base). La migración `aplicarModoFacil.js` agrega solo `usuarios.modoFacil`. En la PC del dueño hay que correrla también: `node scripts/aplicarModoFacil.js --aplicar` desde `backend`.
 - Pendiente:
   1. Subir d9c8b65 y a4d8a65 con `.\deploy\armar-paquete.ps1 -Subir`. La migración `aplicarCatalogoSugerencias.js` crea solo `catalogo_referencia_descartes`.
   2. El súper tiene que estar subido con su commit de98be4 (lo hace la sesión del súper).

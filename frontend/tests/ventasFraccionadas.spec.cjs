@@ -105,16 +105,16 @@ test('por peso, por importe, edición, redondeo y stock insuficiente', async ({ 
 
   // Stock insuficiente (20 kg).
   await page.getByLabel('Cantidad en kilos').fill('25');
-  await expect(panel(page)).toContainText('Stock insuficiente');
+  await expect(panel(page)).toContainText('Pusiste 25 kg y hay 20 kg');
   await expect(page.getByRole('button', { name: 'Agregar al carrito' })).toBeDisabled();
 
   // 400 g al carrito.
   await page.getByRole('button', { name: 'g', exact: true }).click();
   await page.getByLabel('Cantidad en gramos').fill('400');
   await page.getByRole('button', { name: 'Agregar al carrito' }).click();
-  const cantidadKilo = page.getByLabel('Cantidad de Agro Can Perro Adulto 1 kilo', { exact: true });
-  await expect(cantidadKilo).toHaveValue('0.400');
-  await expect(page.locator('.vc-linea', { hasText: 'Agro Can' })).toContainText(/400 g × \$\s?1\.500,00\/kg = \$\s?600,00/);
+  const cantidadKilo = page.getByRole('button', { name: /^Cambiar cantidad de Agro Can Perro Adulto/ });
+  await expect(cantidadKilo).toHaveText('400 g');
+  await expect(page.locator('.vc-linea', { hasText: 'Agro Can' })).toContainText(/Suelto · 400 g × \$\s?1\.500\/kg = \$\s?600/);
 
   // Por importe: $900 → 600 g; se suma a la línea (0,4 + 0,6 = 1,000).
   await tarjeta(page, 'Agro Can').locator('.venta-presentacion-opcion.fraccionable').click();
@@ -128,14 +128,14 @@ test('por peso, por importe, edición, redondeo y stock insuficiente', async ({ 
   await expect(panel(page)).toContainText(/se cobrará \$\s?1\.000,50/);
   await page.getByLabel('Importe en pesos').fill('900');
   await page.getByRole('button', { name: 'Agregar al carrito' }).click();
-  await expect(cantidadKilo).toHaveValue('1.000');
+  await expect(cantidadKilo).toHaveText('1 kg');
 
   // Editar desde el carrito: 750 g.
-  await page.getByRole('button', { name: 'Editar gramos o importe de Agro Can Perro Adulto' }).click();
+  await cantidadKilo.click();
   await expect(page.getByLabel('Cantidad en gramos')).toHaveValue('1000');
   await page.getByLabel('Cantidad en gramos').fill('750');
   await page.getByRole('button', { name: 'Actualizar carrito' }).click();
-  await expect(cantidadKilo).toHaveValue('0.750');
+  await expect(cantidadKilo).toHaveText('750 g');
   await expect(page.locator('.vc-impacto')).toContainText('−0,75 kg');
 
   expect(errores).toEqual([]);
@@ -219,12 +219,12 @@ test('controles anteriores intactos y vendedor sin precio manual', async ({ page
   await page.setViewportSize({ width: 1440, height: 1000 });
   const { ventas, errores } = await preparar(page, 'vendedor');
 
-  // "Agregar" suma 1 como antes, también en la presentación por kilo; la cantidad se puede escribir.
+  // En lo suelto, "Agregar" pregunta el peso: no suma 1 kilo.
   await page.getByLabel('Buscar por nombre', { exact: true }).fill('Agro');
   await page.getByRole('button', { name: 'Agregar Agro Can Perro Adulto - 1 kilo', exact: true }).click();
-  const cantidad = page.getByLabel('Cantidad de Agro Can Perro Adulto 1 kilo', { exact: true });
-  await expect(cantidad).toHaveValue('1');
-  await cantidad.fill('0.25');
+  await expect(page.getByText('Agregá productos para comenzar.')).toBeVisible();
+  await page.getByLabel('Cantidad en gramos').fill('250');
+  await page.getByRole('button', { name: 'Agregar al carrito' }).click();
   // Puede pedir otro precio, pero sin la clave del dueño no se aplica.
   await page.getByRole('button', { name: /Modificar precio/ }).click();
   await page.getByLabel(/^Precio de la línea/).fill('1');
@@ -236,7 +236,7 @@ test('controles anteriores intactos y vendedor sin precio manual', async ({ page
   await page.getByRole('button', { name: 'Débito', exact: true }).click();
   await page.getByRole('button', { name: 'Confirmar venta', exact: true }).click();
   await expect(page.getByRole('status').getByText('Venta aprobada', { exact: true })).toBeVisible();
-  expect(ventas[0].detalles).toEqual([{ productoId: 1, presentacionId: 10, cantidad: '0.25' }]);
+  expect(ventas[0].detalles).toEqual([{ productoId: 1, presentacionId: 10, cantidad: '0.250' }]);
   expect(ventas[0].medioPago).toBe('debito');
 
   // Cantidad cero bloquea la confirmación.
@@ -367,6 +367,7 @@ test('carrito: "Confirmar venta" siempre visible sin bajar la página', async ({
   for (const nombre of ['Escoba', 'Detergente Líquido', 'Agro Can Perro Adulto']) {
     const card = tarjeta(page, nombre);
     await card.getByRole('button', { name: /^Agregar / }).click();
+    if (nombre !== 'Escoba') { await panel(page).getByRole('button', { name: /^1 (kg|L)$/ }).click(); await page.getByRole('button', { name: 'Agregar al carrito' }).click(); }
   }
   // Más líneas, el aviso de "Agregado" arriba y la página en su posición inicial: el peor caso.
   await tarjeta(page, 'Detergente Líquido').locator('.venta-presentacion-opcion').nth(1).click();

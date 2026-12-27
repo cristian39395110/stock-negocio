@@ -40,7 +40,7 @@ import { calcularVuelto } from '../services/vuelto';
 import { pesos } from '../services/mensajesFaciles';
 import { enlaceWhatsApp, imprimirTicket, textoLinea } from '../services/ticketVenta';
 import { datosTransferencia, estadoMercadoPago } from '../services/cobros';
-import { etiquetaUnidad, formatoCantidad, porImporte, precioLinea, sumarCantidades } from '../services/ventaFraccionada';
+import { esSuelto, etiquetaUnidad, formatoCantidad, porImporte, precioLinea, sumarCantidades, textoSuelto } from '../services/ventaFraccionada';
 import { configBalanza, esPlu, leerEtiqueta } from '../services/balanza';
 import ConfigBalanza from '../components/ConfigBalanza';
 import ClaveDueno from '../components/ClaveDueno';
@@ -999,6 +999,7 @@ export default function VentasComercioPage() {
             d.presentacionId === i.presentacion.id
         );
         const fraccionable = i.presentacion.permiteDecimal === true;
+        const suelto = esSuelto(i.producto, i.presentacion);
         const unidadBase = i.producto.unidadBase || i.producto.unidadVenta;
         const factor = Number(i.presentacion.factor || 1);
         const base = Number(i.cantidad || 0) * factor;
@@ -1028,7 +1029,9 @@ export default function VentasComercioPage() {
             <strong className="vc-linea-producto">{nombreProducto(i.producto)}</strong>
             <div className="vc-linea-detalle">
               <small className={fraccionable ? '' : 'vc-detalle-corto'}>
-                {fraccionable
+                {suelto
+                  ? `Suelto · ${formatoCantidad(base, unidadBase)} × ${pesos(precioBase)}/${etiquetaUnidad(unidadBase)} = ${pesos(precioLinea(i.presentacion.precioVenta, i.cantidad))}`
+                  : fraccionable
                   ? `${i.presentacion.nombre} · ${formatoCantidad(base, unidadBase)} × ${money(precioBase)}/${etiquetaUnidad(unidadBase)} = ${money(precioLinea(i.presentacion.precioVenta, i.cantidad))}`
                   : modoCaja ? i.presentacion.nombre : `${money(i.presentacion.precioVenta)} c/u · ${i.presentacion.nombre}`}
               </small>
@@ -1040,7 +1043,18 @@ export default function VentasComercioPage() {
               {!fraccionable && (
                 <button type="button" aria-label={`Restar ${nombreProducto(i.producto)}`} onClick={() => pasoCantidad(index, -1)} disabled={Number(i.cantidad) <= 1}><Minus size={14} /></button>
               )}
-              <input
+              {/* Suelto: la cantidad se ve con su unidad y se corrige en la ventana (escribir 350 cargaba 350 kg). */}
+              {suelto ? (
+                <button
+                  type="button"
+                  className="vc-peso"
+                  aria-label={`Cambiar cantidad de ${nombreProducto(i.producto)}: ${formatoCantidad(base, unidadBase)}`}
+                  title="Cambiar por peso o por importe"
+                  onClick={() => setFraccion({ producto: i.producto, presentacion: i.presentacion, index })}
+                >
+                  <Scale size={15} aria-hidden="true" /> {formatoCantidad(base, unidadBase)} <Pencil size={13} aria-hidden="true" />
+                </button>
+              ) : <input
                 className={fraccionable ? 'vc-cant-decimal' : ''}
                 aria-label={`Cantidad de ${nombreProducto(i.producto)} ${i.presentacion.nombre}`}
                 type="number"
@@ -1048,11 +1062,11 @@ export default function VentasComercioPage() {
                 step={fraccionable ? '0.001' : '1'}
                 value={i.cantidad}
                 onChange={e => cambiarCantidad(index, e.target.value)}
-              />
+              />}
               {!fraccionable && (
                 <button type="button" aria-label={`Sumar ${nombreProducto(i.producto)}`} onClick={() => pasoCantidad(index, 1)}><Plus size={14} /></button>
               )}
-              {fraccionable && (
+              {fraccionable && !suelto && (
                 <button
                   type="button"
                   className="vc-fraccion"
@@ -1128,8 +1142,8 @@ export default function VentasComercioPage() {
             </button>
 
             {falta && (
-              <div className="vc-falta" role="alert">
-                <span><AlertTriangle size={14} aria-hidden="true" /> Hay {falta.textoHay}, pediste {falta.textoPedida}</span>
+              <div className={`vc-falta${suelto ? ' vc-falta-grande' : ''}`} role="alert">
+                <span><AlertTriangle size={suelto ? 22 : 14} aria-hidden="true" /> {suelto ? `Pusiste ${falta.textoPedida} y hay ${falta.textoHay}` : `Hay ${falta.textoHay}, pediste ${falta.textoPedida}`}</span>
                 {falta.hay > 0
                   ? <button type="button" onClick={() => cambiarCantidad(index, falta.valor)}>Usar {falta.textoHay}</button>
                   : <button type="button" onClick={() => setCart(rows => rows.filter((_, j) => j !== index))}>Quitar</button>}
@@ -1165,7 +1179,7 @@ export default function VentasComercioPage() {
           <div>
             <small>Último escaneado</small>
             <strong>{nombreProducto(ultimo.producto)}</strong>
-            <span>{ultimo.presentacion.nombre} · {money(ultimo.presentacion.precioVenta)}</span>
+            <span>{esSuelto(ultimo.producto, ultimo.presentacion) ? `Suelto · ${pesos(textoSuelto(ultimo.producto, ultimo.presentacion).precio)} ${textoSuelto(ultimo.producto, ultimo.presentacion).porUnidad}` : `${ultimo.presentacion.nombre} · ${money(ultimo.presentacion.precioVenta)}`}</span>
           </div>
         </div>
       )}
@@ -1371,7 +1385,8 @@ export default function VentasComercioPage() {
         <VentaFraccionada
           producto={fraccion.producto}
           presentacion={fraccion.presentacion}
-          disponible={Math.max(0, Number(fraccion.producto.stock || 0) - reservado(fraccion.producto.id, fraccion.index))}
+          disponible={Math.max(0, Number((products.find(p => p.id === fraccion.producto.id) || fraccion.producto).stock || 0) - reservado(fraccion.producto.id, fraccion.index))}
+          enCarrito={reservado(fraccion.producto.id, fraccion.index)}
           cantidadInicial={fraccion.index !== undefined ? cart[fraccion.index]?.cantidad : undefined}
           onConfirmar={aplicarFraccion}
           onCerrar={() => setFraccion(null)}

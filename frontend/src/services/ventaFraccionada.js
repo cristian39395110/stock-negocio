@@ -124,3 +124,20 @@ export function etiquetaUnidad(unidadBase) {
   const tipo = tipoUnidad(unidadBase);
   return tipo === 'kg' ? 'kg' : tipo === 'litro' ? 'L' : (unidadBase || 'u');
 }
+
+/** Se vende suelto por peso o volumen (no por unidad ni por metro): la cantidad se carga en la ventana de peso/importe. */
+export function esSuelto(producto, presentacion) {
+  return presentacion?.permiteDecimal === true && tipoUnidad(producto?.unidadBase || producto?.unidadVenta) !== 'otra';
+}
+
+/** Textos de la opción suelta: "Suelto: gramos o kilos" y "el kilo". */
+export function textoSuelto(producto, presentacion) {
+  const litro = tipoUnidad(producto.unidadBase || producto.unidadVenta) === 'litro';
+  // Si el producto tiene más de una opción suelta, se deja el nombre para distinguirlas.
+  const varias = (producto.presentaciones || []).filter(pr => esSuelto(producto, pr)).length > 1;
+  return {
+    nombre: varias ? `Suelto: ${presentacion.nombre}` : litro ? 'Suelto: ml o litros' : 'Suelto: gramos o kilos',
+    porUnidad: litro ? 'el litro' : 'el kilo',
+    precio: Number(presentacion.precioVenta) / Number(presentacion.factor || 1)
+  };
+}

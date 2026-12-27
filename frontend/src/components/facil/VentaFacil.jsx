@@ -5,7 +5,7 @@ import ImagenProducto from '../ImagenProducto';
 import PagoEfectivo, { VueltoEfectivo } from '../PagoEfectivo';
 import { cantidad as formatoNumero } from '../ComercioUI';
 import { nombreProducto } from '../../services/productoDescripcion';
-import { formatoCantidad } from '../../services/ventaFraccionada';
+import { esSuelto, formatoCantidad, textoSuelto } from '../../services/ventaFraccionada';
 import { enlaceWhatsApp, imprimirTicket } from '../../services/ticketVenta';
 import { mensajeFacil, pesos, textoQuedan } from '../../services/mensajesFaciles';
 
@@ -65,7 +65,7 @@ export default function VentaFacil({ v }) {
         return (
           <li key={`${i.producto.id}-${i.presentacion.id}`} data-linea={`${i.producto.id}-${i.presentacion.id}`} className={falta ? 'mf-falta' : ''}>
             <ImagenProducto src={i.producto.imagen} className="mf-foto-chica" />
-            <div className="mf-linea-texto"><strong>{nombre}</strong><span>{i.presentacion.nombre} · {pesos(i.presentacion.precioVenta)}</span>{v.promoDe(i) && <span className="mf-promo">{v.promoDe(i)}</span>}{i.precioManual && <span>Precio cambiado{i.autorizo ? ` · autorizó ${i.autorizo}` : ''}</span>}</div>
+            <div className="mf-linea-texto"><strong>{nombre}</strong><span>{esSuelto(i.producto, i.presentacion) ? `Suelto · ${pesos(textoSuelto(i.producto, i.presentacion).precio)} ${textoSuelto(i.producto, i.presentacion).porUnidad}` : `${i.presentacion.nombre} · ${pesos(i.presentacion.precioVenta)}`}</span>{v.promoDe(i) && <span className="mf-promo">{v.promoDe(i)}</span>}{i.precioManual && <span>Precio cambiado{i.autorizo ? ` · autorizó ${i.autorizo}` : ''}</span>}</div>
             <strong className="mf-linea-total">{pesos(v.totalDe(i))}</strong>
             <div className="mf-linea-botones">
               {pesable ? (
@@ -161,7 +161,7 @@ export default function VentaFacil({ v }) {
               <p>{textoQuedan(p)}</p>
               {(p.presentaciones || []).filter(pr => pr.activo !== false).map(pr => (
                 <button key={pr.id} type="button" className="mf-btn mf-agregar" disabled={!(Number(p.stock) > 0)} aria-label={`Agregar ${nombreProducto(p)} - ${pr.nombre}`} onClick={() => (pr.permiteDecimal ? v.fraccionar(p, pr) : v.add(p, pr))}>
-                  <Plus size={24} aria-hidden="true" /> <span>{pr.nombre}</span> <strong>{pesos(pr.precioVenta)}</strong>
+                  <Plus size={24} aria-hidden="true" /> <span>{esSuelto(p, pr) ? textoSuelto(p, pr).nombre : pr.nombre}</span> <strong>{esSuelto(p, pr) ? `${pesos(textoSuelto(p, pr).precio)} ${textoSuelto(p, pr).porUnidad}` : pesos(pr.precioVenta)}</strong>
                 </button>
               ))}
             </article>

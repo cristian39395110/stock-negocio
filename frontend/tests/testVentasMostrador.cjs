@@ -198,10 +198,15 @@ async function mirarFoto(loc) {
     await page.locator('.venta-producto-card', { hasText: suelto.nombre }).getByRole('button', { name: /Bolsa 15 kg/ }).first().click();
     await agregar(suelto, 'Bolsa 15 kg');
     await kilo.click(); await page.getByRole('button', { name: 'kg', exact: true }).click(); await page.getByLabel('Cantidad en kilos').fill('4'); await page.getByRole('button', { name: 'Agregar al carrito' }).click();
-    await page.getByLabel(`Cantidad de ${suelto.nombre} 1 kilo`, { exact: true }).fill('10');
-    await expect(page.locator('.vc-falta')).toHaveCount(1); await expect(page.locator('.vc-falta')).toContainText('Hay 4 kg, pediste 10 kg');
+    // La ventana no deja pasar 10 kg: dice cuánto queda y que ya hay una bolsa en el carrito.
+    await page.getByRole('button', { name: `Cambiar cantidad de ${suelto.nombre}: 4 kg` }).click(); await page.getByLabel('Cantidad en gramos').fill('10000');
+    await expect(page.locator('.vf-falta')).toContainText('Pusiste 10 kg y quedan 4 kg'); await expect(page.locator('.vf-falta')).toContainText('Ya hay 15 kg de este producto en el carrito'); await expect(page.getByRole('button', { name: 'Actualizar carrito' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Cerrar', exact: true }).click(); await expect(confirmar).toBeEnabled();
+    // Se suma otra bolsa y ya no alcanza: el renglón lo dice en grande y no deja confirmar.
+    await M.Producto.update({ stock: '17' }, { where: { id: suelto.id } }); await page.getByLabel('Descuento').fill('2');
+    await expect(page.locator('.vc-falta')).toHaveCount(1); await expect(page.locator('.vc-falta')).toContainText('Pusiste 4 kg y hay 2 kg'); await expect(confirmar).toBeDisabled();
+    await page.getByRole('button', { name: 'Usar 2 kg' }).click(); await expect(confirmar).toBeEnabled(); await M.Producto.update({ stock: '19' }, { where: { id: suelto.id } });
     // Otro equipo vende mientras tanto: el renglón se marca al volver a cotizar.
-    await page.getByRole('button', { name: 'Usar 4 kg' }).click(); await expect(confirmar).toBeEnabled();
     await M.Producto.update({ stock: '5' }, { where: { id: chico.id } });
     await page.getByLabel('Descuento').fill('1');
     await expect(linea(chico)).toContainText(`Hay 5, pediste ${antes}`);

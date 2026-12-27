@@ -5,6 +5,9 @@ import ImagenProducto from './ImagenProducto';
 import { iconoCategoria } from './SelectorProductosVenta';
 import { money, cantidad as formatoNumero } from './ComercioUI';
 import { nombreProducto } from '../services/productoDescripcion';
+import { esSuelto, formatoCantidad } from '../services/ventaFraccionada';
+
+const pesoDe = l => formatoCantidad(Number(l.cantidad || 0) * Number(l.presentacion.factor || 1), l.producto.unidadBase || l.producto.unidadVenta);
 
 /**
  * Modo escaneo para el celular, a pantalla completa:
@@ -45,7 +48,7 @@ export default function EscaneoCelular({
             <div className="ec-ultimo-datos">
               <small><CheckCircle2 size={13} /> Agregado</small>
               <b>{nombreProducto(ultimo.producto)}</b>
-              <span>{ultimo.presentacion.nombre} · {formatoNumero(ultimo.cantidad)} × {money(totalLinea(ultimo) / Number(ultimo.cantidad || 1))} = <b>{money(totalLinea(ultimo))}</b></span>
+              <span>{esSuelto(ultimo.producto, ultimo.presentacion) ? `Suelto · ${pesoDe(ultimo)}` : `${ultimo.presentacion.nombre} · ${formatoNumero(ultimo.cantidad)} × ${money(totalLinea(ultimo) / Number(ultimo.cantidad || 1))}`} = <b>{money(totalLinea(ultimo))}</b></span>
             </div>
             <div className="ec-ultimo-botones">
               {!fraccionable && (
@@ -65,8 +68,8 @@ export default function EscaneoCelular({
       <ul className="ec-ticket" aria-label="Productos del ticket">
         {lineas.map(({ linea, index }) => (
           <li key={`${linea.producto.id}-${linea.presentacion.id}`} className={index === ultimoIndex ? 'ec-ticket-actual' : ''}>
-            <span className="ec-ticket-cant">{formatoNumero(linea.cantidad)} ×</span>
-            <span className="ec-ticket-nombre">{nombreProducto(linea.producto)} <small>{linea.presentacion.nombre}</small></span>
+            <span className="ec-ticket-cant">{esSuelto(linea.producto, linea.presentacion) ? pesoDe(linea) : `${formatoNumero(linea.cantidad)} ×`}</span>
+            <span className="ec-ticket-nombre">{nombreProducto(linea.producto)} <small>{esSuelto(linea.producto, linea.presentacion) ? 'Suelto' : linea.presentacion.nombre}</small></span>
             <b>{money(totalLinea(linea))}</b>
           </li>
         ))}

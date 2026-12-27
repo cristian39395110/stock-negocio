@@ -3,6 +3,8 @@ import { Bird, Box, Cat, Dog, PawPrint, Scale, ShoppingCart, SprayCan, Sprout } 
 import { nombreProducto } from '../services/productoDescripcion';
 import { money, cantidad } from './ComercioUI';
 import ImagenProducto from './ImagenProducto';
+import { pesos } from '../services/mensajesFaciles';
+import { esSuelto, textoSuelto } from '../services/ventaFraccionada';
 import '../styles/selectorProductosVenta.css';
 
 /** Ícono según la categoría o el nombre del producto. */
@@ -25,6 +27,7 @@ function Fila({ producto: p, onAgregar, onFraccionar }) {
     presentaciones.find(pr => String(pr.id) === String(id)) ||
     presentaciones[0];
 
+  const sueltoElegido = !!onFraccionar && esSuelto(p, seleccionada);
   const stock = Number(p.stock || 0);
   const sinStock = stock <= 0;
   const stockBajo = p.stockMinimo != null && stock <= Number(p.stockMinimo);
@@ -32,6 +35,8 @@ function Fila({ producto: p, onAgregar, onFraccionar }) {
 
   function agregar() {
     if (!seleccionada || sinStock) return;
+    // Suelto: nunca se suma 1 kilo sin preguntar; se abre la ventana de peso o importe.
+    if (sueltoElegido) { onFraccionar(p, seleccionada); return; }
     onAgregar(p, seleccionada);
   }
 
@@ -73,6 +78,7 @@ function Fila({ producto: p, onAgregar, onFraccionar }) {
           const activa = String(seleccionada?.id) === String(pr.id);
           const factor = Number(pr.factor || 1);
           const fraccionable = pr.permiteDecimal === true;
+          const suelto = esSuelto(p, pr) ? textoSuelto(p, pr) : null;
           // Una presentación fraccionada se puede vender aunque quede menos de 1 unidad.
           const disponible = !sinStock && (fraccionable || factor <= stock + 0.000001);
 
@@ -83,7 +89,8 @@ function Fila({ producto: p, onAgregar, onFraccionar }) {
               className={
                 'venta-presentacion-opcion ' +
                 (activa ? 'activa ' : '') +
-                (fraccionable ? 'fraccionable' : '')
+                (fraccionable ? 'fraccionable ' : '') +
+                (suelto ? 'suelto' : '')
               }
               onClick={() => {
                 setId(String(pr.id));
@@ -101,9 +108,9 @@ function Fila({ producto: p, onAgregar, onFraccionar }) {
               }
             >
               <span className="venta-presentacion-nombre">
-                {fraccionable && <Scale size={11} aria-hidden="true" />} {pr.nombre}
+                {fraccionable && <Scale size={suelto ? 15 : 11} aria-hidden="true" />} {suelto ? suelto.nombre : pr.nombre}
               </span>
-              <strong className="venta-presentacion-precio">{money(pr.precioVenta)}</strong>
+              <strong className="venta-presentacion-precio">{suelto ? `${pesos(suelto.precio)} ${suelto.porUnidad}` : money(pr.precioVenta)}</strong>
             </button>
           );
         })}
@@ -115,7 +122,8 @@ function Fila({ producto: p, onAgregar, onFraccionar }) {
         disabled={
           !seleccionada ||
           sinStock ||
-          Number(seleccionada.factor || 1) > stock + 0.000001
+          // Suelto se puede vender aunque quede menos de 1 kilo.
+          (!sueltoElegido && Number(seleccionada.factor || 1) > stock + 0.000001)
         }
         onClick={agregar}
         aria-label={`Agregar ${nombreProducto(p)} - ${seleccionada?.nombre || ''}`}

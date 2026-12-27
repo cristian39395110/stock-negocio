@@ -57,7 +57,7 @@
 .mf-precio-linea { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; } .mf-precio-linea strong { font-size: 36px; color: #065f46; }
 .mf-productos { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin: 12px 0; }
 .mf-producto { gap: 8px; } .mf-producto .mf-foto-producto { width: 100%; height: 130px; }
-.mf-agregar { justify-content: flex-start; } .mf-agregar strong { margin-left: auto; white-space: nowrap; }
+.mf-agregar { justify-content: flex-start; text-align: left; } .mf-agregar strong { margin-left: auto; white-space: nowrap; }
 .mf-carrito, .mf-resumen-lista { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
 .mf-carrito li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 14px; align-items: center; padding: 14px; border: 2px solid #94a3b8; border-radius: 16px; background: #fff; }
 .mf-carrito li.mf-falta { border-color: #b91c1c; }
