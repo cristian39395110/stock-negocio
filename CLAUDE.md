@@ -18,6 +18,7 @@ Programa de control de stock para varios negocios (forrajerías, almacenes, kios
   node tests/testCatalogoReferencia.js
   ```
 - Suite completa desde la raíz: `DB_NAME=forrajeria_test node scripts/test.js`. `testImportadorYPrecios` Caso 13 (leer una tabla dentro de un PDF) ya fallaba antes de 2026-12-26 y no tiene que ver con el catálogo.
+- Pantalla de Ventas completa (navegador + backend real, 1 minuto): preparar la base y después `cd frontend && node node_modules/vite/bin/vite.js build && DB_NAME=forrajeria_test_<algo> NODE_ENV=test node tests/testVentasMostrador.cjs`. Deja capturas en `frontend/test-results/mostrador`.
 - Compilar el frontend: `cd frontend && node node_modules/vite/bin/vite.js build`.
 
 ## Subir al VPS
@@ -72,6 +73,13 @@ Cuando un negocio escanea un código o escribe un nombre (por ejemplo "pure"), s
 - **Sugerencias de los negocios:** los productos con código que cargan los negocios y que no están ni en el súper ni en el catálogo aparecen en esa misma pestaña. El superadmin los aprueba (pasan al catálogo con la foto copiada) o los descarta (tabla `catalogo_referencia_descartes`).
   - Solo se muestra cuántos negocios lo cargaron, nunca cuáles ni sus precios.
   - Se ignoran los códigos de balanza (EAN-13 que empiezan con 2).
+
+## Pantalla de Ventas (mostrador)
+- Al agregar un producto nunca usar `scrollIntoView` sobre el carrito: mueve la página entera. Se usa `mostrarDentroDelCarrito`.
+- Desde 900 px el carrito va fijo a la derecha; la barra verde es solo para pantallas más chicas.
+- "Paga con" y el vuelto son una ayuda en pantalla: no se mandan al servidor. A la caja entra el total de la venta.
+- Fotos de productos: `object-fit: scale-down` con fondo blanco (entera y sin agrandar las chicas).
+- El ticket (`services/ticketVenta.js`) no es factura; la factura electrónica va aparte (`ComprobanteVista`).
 
 ## Estado al 2026-12-26
 - Commits: d675226 (estado inicial), 2878a57 (catálogo), d9c8b65 (sugerencias), a4d8a65 (primero el súper).

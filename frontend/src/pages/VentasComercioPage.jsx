@@ -2,8 +2,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowLeftRight, Banknote, Box, Calendar, CheckCircle2, Clock, Coins, CreditCard, History, LayoutGrid, List, Receipt,
-  Maximize2, Minimize2, Minus, MoreHorizontal, NotebookPen, Pencil, Plus, Scale, ScanLine, ShoppingCart, Smartphone,
+  AlertTriangle, ArrowLeftRight, Banknote, Box, Calendar, CheckCircle2, Clock, Coins, CreditCard, History, LayoutGrid, List, Lock, LockOpen,
+  Maximize2, MessageCircle, Minimize2, Minus, MoreHorizontal, NotebookPen, Pencil, Plus, Printer, Receipt, Scale, ScanLine, ShoppingCart, Smartphone,
   Trash2, Wallet, Wifi, WifiOff, X
 } from 'lucide-react';
 import { nombreProducto, coincideProducto } from '../services/productoDescripcion';
@@ -34,6 +34,10 @@ import VincularEscaner from '../components/VincularEscaner';
 import CobroVenta from '../components/CobroVenta';
 import SelectorClienteFiado, { fiadoBloqueado } from '../components/SelectorClienteFiado';
 import ImagenProducto from '../components/ImagenProducto';
+import PagoEfectivo, { VueltoEfectivo } from '../components/PagoEfectivo';
+import { cajaVieja, useCajaActual } from '../services/cajaActual';
+import { calcularVuelto } from '../services/vuelto';
+import { enlaceWhatsApp, imprimirTicket, textoLinea } from '../services/ticketVenta';
 import { datosTransferencia, estadoMercadoPago } from '../services/cobros';
 import { etiquetaUnidad, formatoCantidad, porImporte, precioLinea, sumarCantidades } from '../services/ventaFraccionada';
 import { configBalanza, esPlu, leerEtiqueta } from '../services/balanza';
@@ -54,12 +58,32 @@ const MEDIOS = [
   ['fiado', 'Fiado']
 ];
 
+const ERROR_STOCK = /^Stock insuficiente/;
+const SIN_PAGO = { texto: '', justo: false };
+
+/**
+ * Muestra un renglón moviendo solo las listas que lo contienen (el carrito), nunca la página.
+ * scrollIntoView movía toda la pantalla: por eso la vista terminaba abajo al agregar un producto.
+ */
+function mostrarDentroDelCarrito(el) {
+  const seccion = el?.closest('section');
+  for (let c = el?.parentElement; seccion && c; c = c === seccion ? null : c.parentElement) {
+    if (c.scrollHeight <= c.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(c).overflowY)) continue;
+    const r = el.getBoundingClientRect(), marco = c.getBoundingClientRect();
+    // El pie con el total tapa la parte de abajo del carrito.
+    const pie = c === seccion ? c.querySelector('.vc-cierre')?.offsetHeight || 0 : 0;
+    if (r.top < marco.top) c.scrollTop -= marco.top - r.top;
+    else if (r.bottom > marco.bottom - pie) c.scrollTop += r.bottom - (marco.bottom - pie);
+  }
+}
+
 export default function VentasComercioPage() {
   const { usuario, esDueno, esSuperadmin } = useAuth();
   const puedeModificarPrecio = esDueno || esSuperadmin;
   const catalogo = useResource('/productos');
   // El historial se recarga al cambiar esta versión (después de vender o sincronizar).
   const [versionHistorial, setVersionHistorial] = useState(0);
+  const hayFaltantesRef = useRef(false);
   const history = { load: async () => setVersionHistorial(v => v + 1) };
   const [pestana, setPestana] = useState('vender');
   // Factura electrónica: si está activa, el aviso de venta aprobada ofrece "Facturar".
@@ -83,11 +107,16 @@ export default function VentasComercioPage() {
   // Resultado del cobro, mostrado junto al botón de confirmar: { titulo, total, detalle, fiado }.
   const [confirmacion, setConfirmacion] = useState(null);
   const [errorCobro, setErrorCobro] = useState('');
+  // Efectivo: con cuánto paga el cliente (opcional, solo para calcular el vuelto; no se guarda).
+  const [pagoEfectivo, setPagoEfectivo] = useState(SIN_PAGO);
+  // Aviso corto "Agregado: …", flotante para no mover la pantalla.
+  const [agregado, setAgregado] = useState(null);
   // Carrito vacío (venta terminada o "Vaciar"): el próximo cliente no queda con el fiado del anterior.
   useEffect(() => {
     if (cart.length) return;
     setClienteFiado(null);
     setAutorizoFiado(false);
+    setPagoEfectivo(SIN_PAGO);
     setMedio(m => (m === 'fiado' ? 'efectivo' : m));
   }, [cart.length]);
   function elegirClienteFiado(c) {
@@ -115,6 +144,9 @@ export default function VentasComercioPage() {
     return () => consulta.removeEventListener?.('change', cambio);
   }, []);
   const [online, setOnline] = useState(navigator.onLine);
+  // undefined = todavía no se sabe; null = cerrada (no se puede vender).
+  const { caja, actualizar: actualizarCaja } = useCajaActual(usuario, online);
+  const cajaCerrada = caja === null;
   const [categoria, setCategoria] = useState('');
   const [orden, setOrden] = useState('nombre');
   const [vista, setVista] = useState('grilla');
@@ -151,10 +183,27 @@ export default function VentasComercioPage() {
   useEffect(() => {
     if (!resaltada) return undefined;
     // En el modo escaneo del celular la página no se mueve (el producto se muestra debajo de la cámara).
-    if (!escaneoMovilRef.current) document.querySelector(`[data-linea="${resaltada}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (!escaneoMovilRef.current) mostrarDentroDelCarrito(document.querySelector(`[data-linea="${resaltada}"]`));
     const t = setTimeout(() => setResaltada(null), 1400);
     return () => clearTimeout(t);
   }, [resaltada]);
+
+  useEffect(() => {
+    if (!agregado) return undefined;
+    const t = setTimeout(() => setAgregado(null), 1800);
+    return () => clearTimeout(t);
+  }, [agregado]);
+
+  // Después de agregar, el cursor vuelve al buscador sin mover la página. En pantallas táctiles no,
+  // porque se abriría el teclado y taparía media pantalla.
+  const buscadorRef = useRef(null);
+  function enfocarBuscador() {
+    if (escaneoMovilRef.current || window.matchMedia?.('(pointer: coarse)').matches) return;
+    requestAnimationFrame(() => {
+      buscadorRef.current?.focus({ preventScroll: true });
+      buscadorRef.current?.select();
+    });
+  }
 
   const confirmed = useRef(false);
   const intento = useRef(null);
@@ -244,7 +293,10 @@ export default function VentasComercioPage() {
           }
         })
         .catch(e => {
-          if (!cancelled) setError(e.message);
+          if (cancelled) return;
+          setError(e.message);
+          // Otro equipo vendió lo que quedaba: se actualiza el stock para marcar el renglón que no alcanza.
+          if (ERROR_STOCK.test(e.message) && !hayFaltantesRef.current) catalogo.load();
         })
         .finally(() => {
           if (!cancelled) setQuoting(false);
@@ -264,6 +316,13 @@ export default function VentasComercioPage() {
     setConfirmacion(null);
     setResaltada(`${producto.id}-${presentacion.id}`);
     setUltimo({ producto, presentacion });
+    if (!escaneoMovilRef.current) {
+      setAgregado({
+        id: Date.now(),
+        texto: `${nombreProducto(producto)}${cantidad === 1 ? '' : ` · ${formatoCantidad(Number(cantidad) * Number(presentacion.factor || 1), producto.unidadBase || producto.unidadVenta)}`}`
+      });
+      enfocarBuscador();
+    }
     setCart(rows => {
       const match = rows.find(
         r => r.producto.id === producto.id &&
@@ -297,7 +356,7 @@ export default function VentasComercioPage() {
     } else {
       add(fraccion.producto, fraccion.presentacion, cantidad);
       if (modoCaja) setQ('');
-      setMessage(`Agregado: ${nombreProducto(fraccion.producto)} · ${formatoCantidad(Number(cantidad) * Number(fraccion.presentacion.factor || 1), fraccion.producto.unidadBase)}`);
+      setMessage('');
     }
     setFraccion(null);
   }
@@ -441,6 +500,8 @@ export default function VentasComercioPage() {
       await fn();
     } catch (e) {
       if (cobro) setErrorCobro(e.message); else setError(e.message);
+      // Si la venta falló, puede ser que otra persona haya cerrado la caja.
+      if (cobro) actualizarCaja();
     } finally {
       setBusy(false);
     }
@@ -449,6 +510,7 @@ export default function VentasComercioPage() {
   async function sell() {
     if (confirmed.current) return;
     confirmed.current = true;
+    const ticket = armarTicket();
 
     try {
       await action(async () => {
@@ -458,9 +520,9 @@ export default function VentasComercioPage() {
           if (medio === 'fiado') {
             // La deuda guardada suma esta compra, para la próxima venta sin conexión.
             sumarFiadoLocal(usuario, clienteFiado.id, provisional);
-            confirmar({ fiado: true, titulo: `Fiado aprobado a ${clienteFiado.nombre}`, total: provisional, detalle: `Sin internet: se suma a su cuenta solo, cuando vuelva la conexión. Ahora debe ${money(Number(clienteFiado.deuda || 0) + provisional)}.` });
+            confirmar({ ticket, telefono: clienteFiado.telefono, fiado: true, titulo: `Fiado aprobado a ${clienteFiado.nombre}`, total: provisional, detalle: `Sin internet: se suma a su cuenta solo, cuando vuelva la conexión. Ahora debe ${money(Number(clienteFiado.deuda || 0) + provisional)}.` });
           } else {
-            confirmar({ titulo: 'Venta guardada', total: provisional, detalle: `${nombreMedio(medio)} · Sin internet: se sube sola cuando vuelva la conexión (pendientes: ${pendientes(usuario).length}).` });
+            confirmar({ ticket, vuelto: vueltoVenta, titulo: 'Venta guardada', total: provisional, detalle: `${nombreMedio(medio)} · Sin internet: se sube sola cuando vuelva la conexión (pendientes: ${pendientes(usuario).length}).` });
           }
         } else {
           if (!quote || quote.signature !== signature) {
@@ -488,8 +550,10 @@ export default function VentasComercioPage() {
           // La venta va en el aviso para poder facturarla con un toque (factura electrónica).
           confirmar({
             venta: r.venta?.id ? { id: r.venta.id, total: Number(r.venta.total) } : null,
+            ticket: { ...ticket, numero: r.venta?.id, total: r.venta?.total ?? ticket.total },
+            vuelto: vueltoVenta,
             ...(medio === 'fiado' && clienteFiado
-              ? { fiado: true, titulo: `Fiado aprobado a ${clienteFiado.nombre}`, total: Number(r.venta.total), detalle: `Ahora debe ${money(Number(clienteFiado.deuda || 0) + Number(r.venta.total || 0))}.` }
+              ? { telefono: clienteFiado.telefono, fiado: true, titulo: `Fiado aprobado a ${clienteFiado.nombre}`, total: Number(r.venta.total), detalle: `Ahora debe ${money(Number(clienteFiado.deuda || 0) + Number(r.venta.total || 0))}.` }
               : { titulo: 'Venta aprobada', total: Number(r.venta.total), detalle: medio === 'mixto' && pagoMixto.pagos ? `Efectivo ${money(pagoMixto.pagos.efectivo)} + transferencia ${money(pagoMixto.pagos.transferencia)}` : nombreMedio(medio) })
           });
           intento.current = null;
@@ -501,6 +565,7 @@ export default function VentasComercioPage() {
         setCart([]);
         setDescuento('0');
         setEfectivoMixto('');
+        setPagoEfectivo(SIN_PAGO);
         setPair(false);
         // Después de fiar, la caja queda lista para el próximo cliente: sin cliente elegido y en efectivo.
         if (medio === 'fiado') { setClienteFiado(null); setAutorizoFiado(false); setMedio('efectivo'); }
@@ -511,18 +576,52 @@ export default function VentasComercioPage() {
   }
 
   const nombreMedio = m => (MEDIOS.find(([v]) => v === m)?.[1] || m);
-  // Aviso de venta aprobada junto al botón de confirmar. Se va solo, o al agregar otro producto.
-  const relojConfirmacion = useRef(null);
+  // Aviso de venta aprobada junto al botón de confirmar. Queda hasta "Nueva venta" o hasta agregar otro producto,
+  // para llegar a imprimir el ticket o dar el vuelto.
   function confirmar(datos) {
     setMessage('');
     setErrorCobro('');
     setConfirmacion({ ...datos, id: Date.now() });
-    clearTimeout(relojConfirmacion.current);
-    relojConfirmacion.current = setTimeout(() => setConfirmacion(null), 9000);
     // En el celular el carrito puede estar fuera de la pantalla: se lleva al aviso.
     setTimeout(() => document.querySelector('.vc-confirmacion')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
   }
-  useEffect(() => () => clearTimeout(relojConfirmacion.current), []);
+  function nuevaVenta() {
+    setConfirmacion(null);
+    setErrorCobro('');
+    setMedio('efectivo');
+    setQ('');
+    if (window.innerWidth < 900) window.scrollTo({ top: 0, behavior: 'smooth' });
+    enfocarBuscador();
+  }
+
+  // El ticket se arma con el carrito antes de vaciarlo: así también se puede imprimir una venta sin internet.
+  function armarTicket() {
+    return {
+      negocio: usuario?.forrajeria?.nombre,
+      numero: null,
+      fecha: new Date().toISOString(),
+      vendedor: usuario?.nombre,
+      lineas: cart.map(i => {
+        const d = quote?.detalles.find(x => x.productoId === i.producto.id && x.presentacionId === i.presentacion.id);
+        return {
+          nombre: nombreProducto(i.producto),
+          detalle: textoLinea({
+            unidadVenta: i.producto.unidadBase || i.producto.unidadVenta, factorConversion: i.presentacion.factor,
+            cantidad: i.cantidad, precioUnitario: i.presentacion.precioVenta, nombrePresentacion: i.presentacion.nombre
+          }),
+          promo: d?.promocion || null,
+          total: d?.total ?? totalLinea(i)
+        };
+      }),
+      subtotal: quote?.subtotal ?? provisional,
+      descuento: quote?.descuento ?? 0,
+      total: quote?.total ?? provisional,
+      medio,
+      pagos: pagoMixto.pagos || null,
+      cliente: medio === 'fiado' ? clienteFiado?.nombre : null,
+      ...(vueltoVenta !== null ? { pagoCon: resultadoEfectivo.entregado / 100, vuelto: vueltoVenta } : {})
+    };
+  }
 
   // Últimas 5 ventas para el mostrador (el vendedor recibe solo las suyas).
   async function cargarUltimas() {
@@ -594,9 +693,36 @@ export default function VentasComercioPage() {
     ? { pagos: { efectivo: (efectivoCentavos / 100).toFixed(2), transferencia: (transferenciaCentavos / 100).toFixed(2) } }
     : {};
 
+  // Efectivo: vuelto o cuánto falta. Es una cuenta para el mostrador: a la caja va el total de la venta.
+  const resultadoEfectivo = calcularVuelto({ ...pagoEfectivo, totalCentavos });
+  const vueltoVenta = medio === 'efectivo' && resultadoEfectivo.entregado !== null && resultadoEfectivo.alcanza ? resultadoEfectivo.vuelto / 100 : null;
+
+  // Renglones que piden más de lo que hay. Si el producto está en varios renglones, se marca el que se pasa.
+  // Mientras se guarda la venta no se marca nada: el stock ya bajó y el carrito todavía no se vació.
+  const faltantesLinea = cart.map((i, index) => {
+    const pedida = Number(i.cantidad);
+    if (busy || !(pedida > 0)) return null;
+    const producto = products.find(p => p.id === i.producto.id) || i.producto;
+    const factor = Number(i.presentacion.factor || 1);
+    const enOtros = cart.slice(0, index).reduce((s, r) => r.producto.id === producto.id ? s + Number(r.cantidad || 0) * Number(r.presentacion.factor || 1) : s, 0);
+    const libre = Math.max(0, Number(producto.stock || 0) - enOtros);
+    if (pedida * factor <= libre + 0.000001) return null;
+    const decimal = i.presentacion.permiteDecimal === true;
+    const hay = decimal ? Math.floor(libre / factor * 1000 + 0.0001) / 1000 : Math.floor(libre / factor + 0.000001);
+    const texto = n => decimal ? formatoCantidad(n * factor, producto.unidadBase || producto.unidadVenta) : formatoNumero(n);
+    return { hay, valor: decimal ? hay.toFixed(3) : hay, textoHay: hay > 0 ? texto(hay) : '0', textoPedida: texto(pedida) };
+  });
+  const hayFaltantes = faltantesLinea.some(Boolean);
+  hayFaltantesRef.current = hayFaltantes;
+  // El renglón ya explica la falta de stock: no se repite arriba (ese cartel corría la pantalla).
+  const errorVisible = hayFaltantes && ERROR_STOCK.test(error) ? '' : error;
+
   const puedeConfirmar =
     !busy &&
+    !cajaCerrada &&
     cart.length > 0 &&
+    !(online && hayFaltantes) &&
+    (medio !== 'efectivo' || resultadoEfectivo.alcanza) &&
     !(online && (quoting || !quote || quote.signature !== signature)) &&
     !cantidadInvalida &&
     (medio !== 'mixto' || mixtoValido) &&
@@ -636,9 +762,9 @@ export default function VentasComercioPage() {
     const ajustarAltoCarrito = () => {
       const el = carritoRef.current;
       if (!el) return;
-      if (window.innerWidth <= 1000) { el.style.maxHeight = ''; return; }
+      if (window.innerWidth < 900) { el.style.maxHeight = ''; return; }
       const arriba = Math.max(el.getBoundingClientRect().top, 10);
-      el.style.maxHeight = `${Math.max(320, window.innerHeight - arriba - 10)}px`;
+      el.style.maxHeight = `${Math.max(260, window.innerHeight - arriba - 10)}px`;
     };
     ajustarAltoCarrito();
     window.addEventListener('scroll', ajustarAltoCarrito, { passive: true });
@@ -648,6 +774,16 @@ export default function VentasComercioPage() {
       window.removeEventListener('resize', ajustarAltoCarrito);
     };
   });
+
+  // Pantallas chicas: la barra verde se oculta cuando el carrito ya está a la vista (no si apenas asoma abajo).
+  const [carritoVisible, setCarritoVisible] = useState(false);
+  useEffect(() => {
+    const el = carritoRef.current;
+    if (!el || !('IntersectionObserver' in window)) return undefined;
+    const observador = new IntersectionObserver(([e]) => setCarritoVisible(e.isIntersecting), { rootMargin: '0px 0px -40% 0px' });
+    observador.observe(el);
+    return () => observador.disconnect();
+  }, [pestana, modoCaja]);
 
   // Impacto en inventario por producto (unidad base).
   const impacto = [];
@@ -659,7 +795,7 @@ export default function VentasComercioPage() {
     else impacto.push({ producto: i.producto, base });
   }
 
-  const iconoMedio = { efectivo: Banknote, transferencia: ArrowLeftRight, mercado_pago: Wallet, mixto: Coins, fiado: NotebookPen };
+  const iconoMedio = { efectivo: Banknote, transferencia: ArrowLeftRight, debito: CreditCard, credito: CreditCard, mercado_pago: Wallet, mixto: Coins, fiado: NotebookPen };
 
 
   // ---- Partes de la pantalla (se reutilizan en la vista con productos y en caja rápida) ----
@@ -686,6 +822,7 @@ export default function VentasComercioPage() {
           <ScanLine size={18} className="vc-busqueda-icono" aria-hidden="true" />
           <input
             id="venta-buscar-producto"
+            ref={buscadorRef}
             aria-label="Buscar por nombre"
             autoFocus
             autoComplete="off"
@@ -818,6 +955,8 @@ export default function VentasComercioPage() {
         const total = detail?.total ?? totalLinea(i);
         const editandoPrecio = precioEditado?.index === index;
         const clave = `${i.producto.id}-${i.presentacion.id}`;
+        const falta = faltantesLinea[index];
+        const Icono = iconoCategoria(`${i.producto.categoria || ''} ${i.producto.nombre || ''}`);
         // Precio de lista tachado cuando una promoción baja el total de la línea.
         const lista = Number(detail?.totalLista);
         const conPromo = !i.precioManual && Number.isFinite(lista) && detail?.total != null && lista - Number(detail.total) > 0.004;
@@ -826,14 +965,14 @@ export default function VentasComercioPage() {
 
         return (
           <div
-            className={`vc-linea${larga ? ' vc-linea-larga' : ''}${i.precioManual ? ' vc-linea-manual' : ''}${resaltada === clave ? ' vc-linea-nueva' : ''}`}
+            className={`vc-linea${larga ? ' vc-linea-larga' : ''}${i.precioManual ? ' vc-linea-manual' : ''}${falta ? ' vc-linea-falta' : ''}${resaltada === clave ? ' vc-linea-nueva' : ''}`}
             key={clave}
             data-linea={clave}
           >
             <ImagenProducto
               src={i.producto.imagen}
               className="vc-linea-foto"
-              alternativa={<span className="vc-linea-foto vc-linea-foto-vacia" aria-hidden="true" />}
+              alternativa={<span className="vc-linea-foto vc-linea-foto-vacia" aria-hidden="true"><Icono size={20} /></span>}
             />
             <strong className="vc-linea-producto">{nombreProducto(i.producto)}</strong>
             <div className="vc-linea-detalle">
@@ -936,6 +1075,15 @@ export default function VentasComercioPage() {
             >
               ×
             </button>
+
+            {falta && (
+              <div className="vc-falta" role="alert">
+                <span><AlertTriangle size={14} aria-hidden="true" /> Hay {falta.textoHay}, pediste {falta.textoPedida}</span>
+                {falta.hay > 0
+                  ? <button type="button" onClick={() => cambiarCantidad(index, falta.valor)}>Usar {falta.textoHay}</button>
+                  : <button type="button" onClick={() => setCart(rows => rows.filter((_, j) => j !== index))}>Quitar</button>}
+              </div>
+            )}
           </div>
         );
       })}
@@ -1014,8 +1162,8 @@ export default function VentasComercioPage() {
 
       <div className="vc-medios">
         <span className="vc-medios-titulo">Medio de pago</span>
-        <div className="vc-medios-botones">
-          {MEDIOS.filter(([v]) => iconoMedio[v]).map(([v, t]) => {
+        <div className="vc-medios-botones" role="group" aria-label="Medio de pago">
+          {MEDIOS.map(([v, t]) => {
             const Icono = iconoMedio[v];
             return (
               <button
@@ -1029,21 +1177,12 @@ export default function VentasComercioPage() {
               </button>
             );
           })}
-          <label className={`vc-medio-otro${['debito', 'credito'].includes(medio) ? ' activo' : ''}`}>
-            <CreditCard size={18} aria-hidden="true" />
-            <span className="vc-oculto">Medio de pago</span>
-            <select
-              aria-label="Medio de pago"
-              value={medio}
-              onChange={e => setMedio(e.target.value)}
-            >
-              {MEDIOS.map(([v, t]) => (
-                <option value={v} key={v}>{t}</option>
-              ))}
-            </select>
-          </label>
         </div>
       </div>
+
+      {medio === 'efectivo' && cart.length > 0 && (
+        <PagoEfectivo pago={pagoEfectivo} onCambiar={setPagoEfectivo} totalCentavos={totalCentavos} />
+      )}
 
       {/* Total y confirmación fijos al pie del carrito: siempre visibles. */}
       <div className="vc-cierre">
@@ -1054,14 +1193,22 @@ export default function VentasComercioPage() {
             <div>
               <strong>{confirmacion.titulo}</strong>
               <b>{money(confirmacion.total)}</b>
+              {confirmacion.vuelto != null && <p className="vc-confirmacion-vuelto">Vuelto <b>{money(confirmacion.vuelto)}</b></p>}
               {confirmacion.detalle && <small>{confirmacion.detalle}</small>}
               {facturacion?.activa && confirmacion.venta && (
-                <button type="button" className="vc-facturar" onClick={() => { clearTimeout(relojConfirmacion.current); setFacturando(confirmacion.venta); }}>
+                <button type="button" className="vc-facturar" onClick={() => setFacturando(confirmacion.venta)}>
                   <Receipt size={15} aria-hidden="true" /> Facturar
                 </button>
               )}
             </div>
             <button type="button" aria-label="Cerrar aviso" onClick={() => setConfirmacion(null)}><X size={16} /></button>
+            {confirmacion.ticket && (
+              <div className="vc-despues">
+                <button type="button" onClick={() => imprimirTicket(confirmacion.ticket)}><Printer size={15} aria-hidden="true" /> Imprimir ticket</button>
+                <a href={enlaceWhatsApp(confirmacion.ticket, confirmacion.telefono)} target="_blank" rel="noreferrer"><MessageCircle size={15} aria-hidden="true" /> Enviar por WhatsApp</a>
+                <button type="button" className="vc-nueva-venta" onClick={nuevaVenta}><Plus size={15} aria-hidden="true" /> Nueva venta</button>
+              </div>
+            )}
           </div>
         )}
         {facturando && (
@@ -1119,6 +1266,7 @@ export default function VentasComercioPage() {
             {money(quote?.total ?? provisional)}
           </strong>
         </div>
+        {medio === 'efectivo' && cart.length > 0 && <VueltoEfectivo resultado={resultadoEfectivo} />}
 
         <button
           type="button"
@@ -1142,7 +1290,7 @@ export default function VentasComercioPage() {
 
 
   return (
-    <div className="ventas-pagina vc">
+    <div className={`ventas-pagina vc${pestana === 'vender' ? ' vc-vender' : ''}`}>
       <header className="vc-cabecera">
         <h1><ShoppingCart size={26} /> Venta en Caja</h1>
 
@@ -1191,14 +1339,20 @@ export default function VentasComercioPage() {
       </header>
 
       <Aviso
-        error={error || catalogo.error}
+        error={errorVisible || catalogo.error}
         mensaje={message}
       />
 
       {pestana === 'vender' && (
       <>
       <div className="vc-barra-caja">
-        <span className="muted">Para registrar ventas necesitás una caja abierta.</span>
+        {cajaCerrada ? (
+          <span className="vc-caja vc-caja-cerrada" role="alert"><Lock size={16} aria-hidden="true" /> La caja está cerrada. Para registrar ventas necesitás una caja abierta.</span>
+        ) : caja ? (
+          <span className="vc-caja vc-caja-abierta"><LockOpen size={15} aria-hidden="true" /> Caja abierta{caja.fechaApertura ? ` desde ${new Date(caja.fechaApertura).toLocaleString('es-AR', { hourCycle: 'h23', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}</span>
+        ) : (
+          <span className="vc-caja muted">{online ? 'Comprobando la caja…' : 'Sin conexión: no se pudo comprobar la caja.'}</span>
+        )}
         <Link className="btn btn-secondary" to="/caja">Ir a Caja</Link>
         <details className="venta-opciones-extra">
           <summary>Más opciones · Ventas sin internet · Balanza</summary>
@@ -1239,6 +1393,12 @@ export default function VentasComercioPage() {
           <ConfigBalanza usuario={usuario} />
         </details>
       </div>
+
+      {cajaVieja(caja, ahora) && (
+        <p className="notice vc-caja-vieja" role="status">
+          <AlertTriangle size={16} aria-hidden="true" /> Esta caja lleva más de 24 horas abierta. Conviene rendirla y cerrarla, y abrir una nueva. Podés seguir vendiendo.
+        </p>
+      )}
 
       {!online && (
         <p className="notice">
@@ -1375,7 +1535,7 @@ export default function VentasComercioPage() {
         <EscaneoCelular
           cart={cart}
           ultimoIndex={ultimo ? cart.findIndex(r => r.producto.id === ultimo.producto.id && r.presentacion.id === ultimo.presentacion.id) : -1}
-          error={error}
+          error={errorVisible || (hayFaltantes ? `No alcanza el stock de ${cart.filter((_, j) => faltantesLinea[j]).map(r => nombreProducto(r.producto)).join(', ')}.` : '')}
           total={Number(quote?.total ?? provisional)}
           totalLinea={totalLinea}
           onCodigo={escanearCelular}
@@ -1387,8 +1547,12 @@ export default function VentasComercioPage() {
         />
       )}
 
+      {agregado && !escaneoMovil && (
+        <div key={agregado.id} className="vc-agregado" role="status"><CheckCircle2 size={17} aria-hidden="true" /> <span>Agregado: <b>{agregado.texto}</b></span></div>
+      )}
+
       {/* Pantallas angostas: acceso directo al carrito sin recorrer toda la página. */}
-      {cart.length > 0 && !escaneoMovil && (
+      {cart.length > 0 && !escaneoMovil && !carritoVisible && (
         <button
           type="button"
           className="vc-barra-carrito"

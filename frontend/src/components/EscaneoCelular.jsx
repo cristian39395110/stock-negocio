@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { AlertTriangle, CheckCircle2, Minus, Plus, ScanLine, ShoppingCart, Trash2, X } from 'lucide-react';
 import CamaraEscaner from './CamaraEscaner';
 import ImagenProducto from './ImagenProducto';
+import { iconoCategoria } from './SelectorProductosVenta';
 import { money, cantidad as formatoNumero } from './ComercioUI';
 import { nombreProducto } from '../services/productoDescripcion';
 
@@ -22,6 +23,7 @@ export default function EscaneoCelular({
   }, []);
 
   const ultimo = ultimoIndex >= 0 ? cart[ultimoIndex] : null;
+  const Icono = iconoCategoria(`${ultimo?.producto.categoria || ''} ${ultimo?.producto.nombre || ''}`);
   const fraccionable = ultimo?.presentacion.permiteDecimal === true;
   const unidades = cart.length;
   // El ticket se muestra con lo último arriba (lo que se acaba de escanear se ve primero).
@@ -39,7 +41,7 @@ export default function EscaneoCelular({
           <div className="ec-aviso ec-aviso-error" role="alert"><AlertTriangle size={20} /> <span>{error}</span></div>
         ) : ultimo ? (
           <div className="ec-ultimo">
-            <ImagenProducto src={ultimo.producto.imagen} className="ec-ultimo-foto" alternativa={<span className="ec-ultimo-foto ec-ultimo-foto-vacia" aria-hidden="true" />} />
+            <ImagenProducto src={ultimo.producto.imagen} className="ec-ultimo-foto" alternativa={<span className="ec-ultimo-foto ec-ultimo-foto-vacia" aria-hidden="true"><Icono size={26} /></span>} />
             <div className="ec-ultimo-datos">
               <small><CheckCircle2 size={13} /> Agregado</small>
               <b>{nombreProducto(ultimo.producto)}</b>

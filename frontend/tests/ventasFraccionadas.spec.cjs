@@ -191,7 +191,7 @@ test('venta combinada, precio manual del dueño y F12', async ({ page }) => {
   await expect(page.locator('.vc-linea', { hasText: 'Agro Can' })).toContainText('Precio modificado');
 
   await page.getByRole('button', { name: /Transferencia/ }).click();
-  await expect(page.getByLabel('Medio de pago')).toHaveValue('transferencia');
+  await expect(page.getByRole('group', { name: 'Medio de pago' }).getByRole('button', { name: 'Transferencia' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.vc-total')).toContainText('8.800,00');
 
   // F12 confirma: por ser transferencia, primero la ventana de cobro con el monto; se confirma a mano.
@@ -226,7 +226,7 @@ test('controles anteriores intactos y vendedor sin precio manual', async ({ page
   await cantidad.fill('0.25');
   await expect(page.getByRole('button', { name: /Modificar precio/ })).toHaveCount(0);
   await expect(page.getByLabel('Descuento adicional autorizado', { exact: true })).toHaveCount(0);
-  await page.getByLabel('Medio de pago').selectOption('debito');
+  await page.getByRole('button', { name: 'Débito', exact: true }).click();
   await page.getByRole('button', { name: 'Confirmar venta', exact: true }).click();
   await expect(page.getByRole('status').getByText('Venta aprobada', { exact: true })).toBeVisible();
   expect(ventas[0].detalles).toEqual([{ productoId: 1, presentacionId: 10, cantidad: '0.25' }]);

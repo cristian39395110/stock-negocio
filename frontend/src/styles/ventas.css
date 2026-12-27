@@ -1096,8 +1096,8 @@
   grid-template-areas: "foto prod prod quitar" "foto det cant total";
   align-items: center; gap: 2px 10px; padding: 6px 10px;
 }
-.vc .vc-linea-foto { grid-area: foto; width: 36px; height: 36px; border-radius: 6px; border: 1px solid #e2e8f0; background: #fff; object-fit: contain; }
-.vc .vc-linea-foto-vacia { display: block; background: #f1f5f9; }
+.vc .vc-linea-foto { grid-area: foto; width: 36px; height: 36px; border-radius: 6px; border: 1px solid #e2e8f0; background: #fff; object-fit: scale-down; }
+.vc .vc-linea-foto-vacia { display: flex; align-items: center; justify-content: center; background: #f0fdf4; color: var(--vc-verde); }
 .vc .vc-linea-producto { grid-area: prod; }
 .vc .vc-linea-total { grid-area: total; }
 .vc .vc-quitar { grid-area: quitar; justify-self: end; }
@@ -1152,20 +1152,19 @@
 
 .vc-medios-titulo { font-size: 13px; font-weight: 700; color: #334155; }
 .vc-medios-botones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 5px; }
-.vc-medios-botones > button, .vc-medio-otro {
+.vc-medios-botones > button {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   min-height: 58px; padding: 6px; border: 1px solid var(--vc-borde); border-radius: 10px; background: #fff;
   color: #334155; font-size: 12px; font-weight: 700; cursor: pointer;
 }
-.vc-medios-botones > button.activo, .vc-medio-otro.activo { border: 2px solid var(--vc-verde); background: #f0fdf4; color: var(--vc-verde); }
-.vc-medio-otro select { -webkit-appearance: none; appearance: none; width: 100%; max-width: 100%; min-height: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; text-decoration: underline dotted; background: transparent; font: inherit; font-size: 11px; text-align: center; text-overflow: ellipsis; cursor: pointer; }
+.vc-medios-botones > button.activo { border: 2px solid var(--vc-verde); background: #f0fdf4; color: var(--vc-verde); }
 .vc-nota { margin: 0; font-size: 12px; }
 
 .vc .vc-confirmar { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; border-radius: 10px; background: var(--vc-verde); font-size: 17px; font-weight: 800; }
 .vc .vc-confirmar:disabled { background: #94a3b8; }
 .vc .vc-atajo { font-weight: 600; opacity: 0.85; }
 
-@media (max-width: 1000px) {
+@media (max-width: 899px) {
   .ventas-pagina.vc .vc-layout { grid-template-columns: minmax(0, 1fr); }
   .vc-carrito { position: static; }
 }
@@ -1226,7 +1225,7 @@
 
 /* Carrito: nunca más alto que la pantalla. La lista se desplaza por dentro
    y totales, medio de pago y "Confirmar venta" quedan siempre visibles. */
-@media (min-width: 1001px) {
+@media (min-width: 900px) {
   /* El alto exacto lo ajusta la página según el espacio visible (ver ajustarAltoCarrito). */
   .vc-carrito { position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow-y: auto; margin-top: 0; gap: 8px; padding: 16px; }
   .vc-carrito .vc-cierre {
@@ -1246,7 +1245,7 @@
 
 .vc-barra-carrito { display: none; }
 
-@media (max-width: 1000px) {
+@media (max-width: 899px) {
   .vc-barra-carrito {
     position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 40;
     display: flex; align-items: center; gap: 10px; padding: 12px 16px;
@@ -1358,8 +1357,7 @@
 .vc .vc-ayuda-lector { display: block; margin: 4px 2px 0; font-size: 12px; color: #64748b; }
 
 /* Medios de pago en una sola fila de botones bajos */
-.vc-medios-botones > button, .vc-medio-otro { flex-direction: row; gap: 6px; min-height: 38px; padding: 4px 6px; }
-.vc-medio-otro select { width: auto; text-align: left; }
+.vc-medios-botones > button { flex-direction: row; gap: 6px; min-height: 38px; padding: 4px 6px; }
 .vc-totales { gap: 2px; font-size: 13px; }
 
 /* Línea recién agregada: destello para ver qué entró */
@@ -1396,7 +1394,7 @@
 .vc-modo-caja .vc-vacio { margin: 0; padding: 48px 16px; border: 2px dashed #bbf7d0; border-radius: 12px; text-align: center; font-size: 15px; }
 .vc-modo-caja .vc-cobro .vc-total strong { font-size: 28px; }
 
-@media (max-width: 1000px) {
+@media (max-width: 899px) {
   .ventas-pagina.vc .vc-layout.vc-modo-caja { grid-template-columns: minmax(0, 1fr); }
   .vc-modo-caja .vc-tabla { max-height: none; }
 }
@@ -1417,7 +1415,7 @@
 
 /* Caja rápida: último producto escaneado con foto grande */
 .vc-ultimo { display: flex; align-items: center; gap: 12px; padding: 10px; border: 2px solid #bbf7d0; border-radius: 12px; background: #f0fdf4; }
-.vc-ultimo-foto { flex: 0 0 96px; width: 96px; height: 96px; border-radius: 10px; border: 1px solid #d1fae5; background: #fff; object-fit: contain; }
+.vc-ultimo-foto { flex: 0 0 96px; width: 96px; height: 96px; border-radius: 10px; border: 1px solid #d1fae5; background: #fff; object-fit: scale-down; }
 .vc-ultimo-sin-foto { display: flex; align-items: center; justify-content: center; color: #86efac; }
 .vc-ultimo > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .vc-ultimo small { font-size: 11px; font-weight: 700; color: #15803d; text-transform: uppercase; letter-spacing: .03em; }
@@ -1476,8 +1474,8 @@
 .ec-aviso { display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 12px; background: #fff; border: 1px solid #e2e8f0; color: #475569; font-size: 15px; }
 .ec-aviso-error { background: #fef2f2; border-color: #fecaca; color: #b91c1c; font-weight: 600; }
 .ec-ultimo { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 4px 10px; padding: 10px; border: 2px solid #86efac; border-radius: 12px; background: #f0fdf4; }
-.ec-ultimo-foto { grid-row: span 2; width: 56px; height: 56px; border-radius: 8px; object-fit: contain; background: #fff; }
-.ec-ultimo-foto-vacia { display: block; border: 1px solid #d1fae5; }
+.ec-ultimo-foto { grid-row: span 2; width: 56px; height: 56px; border-radius: 8px; object-fit: scale-down; background: #fff; }
+.ec-ultimo-foto-vacia { display: flex; align-items: center; justify-content: center; border: 1px solid #d1fae5; color: #166534; }
 .ec-ultimo-datos { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ec-ultimo-datos small { display: inline-flex; align-items: center; gap: 4px; color: #166534; font-weight: 700; font-size: 12px; }
 .ec-ultimo-datos > b { font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
@@ -1532,3 +1530,85 @@
 /* Factura electrónica en el detalle de la venta */
 .hv-factura { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 10px; border-radius: 10px; border: 1px solid #c9d6f0; background: #eef3fc; color: #16479e; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .hv-factura-nueva { background: #1f5fd1; border-color: #1f5fd1; color: #fff; }
+
+/* =====================================================
+   CAJA A LA VISTA, VUELTO, STOCK QUE NO ALCANZA, AVISO "AGREGADO" Y DESPUÉS DE VENDER
+   ===================================================== */
+
+.vc-caja { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.vc-caja-abierta { color: var(--vc-verde); }
+.vc-caja-cerrada { padding: 9px 14px; border: 1px solid #dc2626; border-radius: 10px; background: #fef2f2; color: #b91c1c; }
+.ventas-pagina .vc-caja-vieja { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 9px 14px; font-size: 13px; }
+.vc-caja-vieja svg { flex: none; }
+
+/* Medios de pago: siete botones en dos filas */
+.vc .vc-medios-botones { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.vc .vc-medios-botones > button { flex-direction: column; gap: 2px; min-height: 46px; padding: 4px 2px; font-size: 11px; line-height: 1.1; }
+
+/* Efectivo: paga con, billetes y vuelto */
+.vc-efectivo { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid #bbf7d0; border-radius: 10px; background: #f0fdf4; }
+.vc-efectivo-fila { display: flex; align-items: center; gap: 8px; }
+.vc-efectivo-fila label { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 12px; font-weight: 700; color: #14532d; }
+.vc-efectivo-campo { position: relative; flex: 1; min-width: 0; }
+.vc-efectivo-campo input { width: 100%; min-height: 36px; padding: 4px 28px 4px 8px; font-size: 16px; font-weight: 800; text-align: right; }
+.vc-efectivo-campo input::placeholder { font-size: 13px; font-weight: 500; }
+.vc-efectivo-campo button { position: absolute; top: 50%; right: 3px; display: inline-flex; padding: 5px; border: 0; background: none; color: #64748b; transform: translateY(-50%); cursor: pointer; }
+.vc-efectivo-justo, .vc-billetes button { min-height: 34px; padding: 4px 8px; border: 1px solid #86efac; border-radius: 8px; background: #fff; color: var(--vc-verde); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.vc-efectivo-justo { flex: none; }
+.vc-efectivo-justo.activo { border-color: var(--vc-verde); background: var(--vc-verde); color: #fff; }
+.vc-billetes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.vc-billetes button { padding: 4px 1px; }
+.vc-vuelto { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0; padding: 0 12px; color: #14532d; }
+.vc-vuelto span { font-size: 14px; font-weight: 700; }
+.vc-vuelto strong { font-size: 28px; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.vc-vuelto-falta { color: #b91c1c; }
+
+/* Renglón que pide más de lo que hay */
+.vc .vc-linea.vc-linea-falta { background: #fef2f2; box-shadow: inset 4px 0 0 #dc2626; animation: none; }
+.vc-falta { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; color: #b91c1c; font-size: 13px; font-weight: 700; }
+.vc-falta span { display: inline-flex; align-items: center; gap: 5px; }
+.vc-falta button { flex: none; min-height: 32px; padding: 4px 12px; border: 1px solid #dc2626; border-radius: 8px; background: #fff; color: #b91c1c; font-size: 13px; font-weight: 800; cursor: pointer; }
+
+/* Aviso corto al agregar: flota, no corre la pantalla */
+.vc-agregado { position: fixed; top: 14px; left: 50%; z-index: 60; display: flex; align-items: center; gap: 8px; max-width: min(440px, calc(100vw - 24px)); padding: 10px 16px; border-radius: 999px; background: #14532d; color: #fff; font-size: 14px; box-shadow: 0 10px 24px rgba(15, 23, 42, 0.25); transform: translateX(-50%); pointer-events: none; }
+.vc-agregado svg { flex: none; color: #86efac; }
+.vc-agregado span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Después de vender */
+.vc-confirmacion .vc-confirmacion-vuelto { flex-basis: 100%; margin: 0; font-size: 16px; font-weight: 700; }
+.vc-confirmacion .vc-confirmacion-vuelto b { font-size: 28px; }
+.ventas-pagina .vc-confirmacion { flex-wrap: wrap; }
+.vc-confirmacion > .vc-despues { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 6px; }
+.vc-confirmacion .vc-despues > * { display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 6px 10px; border: 1px solid #86efac; border-radius: 9px; background: #fff; color: #166534; font-size: 13px; font-weight: 700; }
+.vc-confirmacion .vc-despues > .vc-nueva-venta { flex-basis: 100%; border-color: #166534; background: #166534; color: #fff; }
+.hv-ticket { gap: 8px; }
+
+/* Desde 900 px: el carrito queda fijo a la derecha, con su propio desplazamiento. Arranca arriba de todo
+   (al lado del título, no debajo): así entran la lista, los medios de pago y el vuelto en una notebook. */
+@media (min-width: 900px) {
+  .ventas-pagina.vc.vc-vender { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 460px); grid-template-rows: repeat(9, auto) 1fr; column-gap: 14px; align-items: start; }
+  .ventas-pagina.vc.vc-vender > * { grid-column: 1; min-width: 0; }
+  .ventas-pagina.vc .vc-layout, .ventas-pagina.vc .vc-layout.vc-modo-caja { display: contents; }
+  .ventas-pagina.vc .sale-layout > section:first-child { grid-column: 1; margin: 0; }
+  .ventas-pagina.vc .sale-layout > section.vc-carrito { grid-column: 2; grid-row: 1 / -1; position: sticky; top: 10px; margin: 0; padding: 14px; }
+  .vc-carrito .vc-cierre { bottom: -14px; margin: 0 -14px -14px; padding: 8px 14px 14px; }
+  .vc-carrito .vc-tabla { min-height: 130px; }
+  .vc .vc-carrito .sale-total { margin: 0; }
+}
+@media (min-width: 900px) and (max-width: 1200px) {
+  .vc .vc-productos { padding: 14px; }
+  /* Caja rápida: el ticket queda angosto al lado del cobro; renglón compacto como en el celular. */
+  .vc-modo-caja .vc-linea { grid-template-columns: 40px minmax(0, 1fr) auto auto; grid-template-areas: "foto prod prod quitar" "foto det cant total"; gap: 2px 10px; padding: 8px 10px; }
+  .vc-modo-caja .vc-linea-unitario, .vc-modo-caja .vc-linea-cabecera { display: none; }
+  .vc-modo-caja .vc-linea.vc-linea-larga { grid-template-areas: "foto prod prod quitar" "foto det det det" ". cant total total"; }
+  .vc-modo-caja .vc-linea.vc-linea-larga .vc-linea-cantidad { justify-self: start; }
+  .vc-modo-caja .vc-linea-foto { width: 40px; height: 40px; }
+  .vc .venta-selector-nuevo.venta-vista-grilla { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  .vc .vc-busqueda { flex-wrap: wrap; margin-top: 0; }
+  .vc .vc-busqueda .venta-busqueda-producto { flex: 1 1 100%; }
+  .vc-carrito-titulo h2 { font-size: 17px; white-space: nowrap; }
+  .vc-cabecera h1 { font-size: 21px; gap: 6px; }
+  .vc-pestanas button { padding: 7px 10px; font-size: 13px; }
+  .vc-cabecera-datos { gap: 5px; }
+  .vc-cabecera-datos > span, .vc-ultimas > button { padding: 4px 8px; font-size: 12px; }
+}

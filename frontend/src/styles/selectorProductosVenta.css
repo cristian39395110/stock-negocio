@@ -382,4 +382,4 @@
 }
 
 /* Foto del producto en la tarjeta de venta (si no tiene, se ve el ícono de siempre) */
-.venta-producto-foto { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; object-fit: contain; }
+.venta-producto-foto { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; object-fit: scale-down; }

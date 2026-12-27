@@ -95,7 +95,8 @@
 .ps-tabla tbody td:first-child { padding-left: 14px; }
 .ps-tabla tbody td:last-child { padding-right: 14px; }
 .ps-tabla tbody tr:first-child td { border-top: 0; }
-.ps-foto { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; display: block; background: var(--ps-suave); }
+/* scale-down: la foto entra entera (como contain) y, si es chica, no se agranda ni se pixela. */
+.ps-foto { width: 64px; height: 64px; border-radius: 12px; object-fit: scale-down; display: block; background: #fff; border: 1px solid var(--ps-borde); }
 .ps-foto-vacia {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   border: 2px dashed #b9c7e3; background: #f7f9fe; color: var(--ps-azul); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; padding: 0;
@@ -168,8 +169,8 @@
 }
 .pf-zona.activa, .pf-zona:hover:not(:disabled) { border-color: var(--ps-azul); background: var(--ps-azul-fondo); }
 .pf-zona:disabled { opacity: .6; cursor: wait; }
-.pf-foto { position: relative; height: 170px; border-radius: 12px; overflow: hidden; background: var(--ps-suave); }
-.pf-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pf-foto { position: relative; height: 170px; border-radius: 12px; overflow: hidden; background: #fff; border: 1px solid var(--ps-borde); }
+.pf-foto img { width: 100%; height: 100%; object-fit: scale-down; display: block; }
 .pf-guardada { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #17643a; background: #eaf5ee; border-radius: 999px; padding: 4px 10px; }
 .pf-datos { display: flex; flex-direction: column; gap: 2px; }
 .pf-datos strong { font-size: 15px; }

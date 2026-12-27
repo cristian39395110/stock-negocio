@@ -13,7 +13,7 @@ const leerMirando = () => {
 // Datos del negocio que quedaron guardados en este equipo mientras se miraba (catálogo, fiados, permiso sin internet).
 function limpiarCopiasDelNegocio(forrajeriaId) {
   if (!forrajeriaId) return;
-  const patron = new RegExp(`^(catalogo|fiados|permiso)_offline_${forrajeriaId}(_|$)`);
+  const patron = new RegExp(`^(catalogo|fiados|permiso|caja)_offline_${forrajeriaId}(_|$)`);
   try { Object.keys(localStorage).filter(k => patron.test(k)).forEach(k => localStorage.removeItem(k)); } catch { /* sin acceso */ }
 }
 

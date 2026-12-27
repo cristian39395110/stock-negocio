@@ -1,4 +1,5 @@
 import {apiFetch} from './api';
+import {recordarCaja} from './cajaActual';
 export function uuidVenta() {
   if(crypto.randomUUID)return crypto.randomUUID();
   const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
@@ -34,6 +35,7 @@ export function permisoVigente(usuario) {
 /** Pide al servidor la autorización para vender sin internet (requiere caja abierta). */
 export async function autorizarOffline(usuario) {
   const actual = await apiFetch('/cajas/actual');
+  recordarCaja(usuario, actual.caja);
   if (!actual.caja) throw new Error('Primero tenés que abrir la caja para registrar ventas');
   const res = await apiFetch('/auth/licencia-offline');
   const permiso = {

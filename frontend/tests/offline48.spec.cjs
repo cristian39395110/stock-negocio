@@ -43,7 +43,7 @@ test('sin internet: la app abre tras recargar, conserva sesión, catálogo y per
   // Las demás pantallas se descargan en segundo plano y quedan guardadas, aunque nunca se hayan abierto.
   await page.waitForFunction(async () => {
     const claves = await (await caches.open('forrajera-app-v1')).keys();
-    return claves.some(r => /\/assets\/CajaPage-.*\.js$/.test(r.url));
+    return ['js', 'css'].every(t => claves.some(r => new RegExp(`/assets/CajaPage-.*\\.${t}$`).test(r.url)));
   }, null, { timeout: 15000 });
 
   // 2) Sin internet y recargando la página (el servidor tampoco responde).

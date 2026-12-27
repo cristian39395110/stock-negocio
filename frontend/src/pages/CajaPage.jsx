@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {apiFetch} from '../services/api';
 import {useAuth} from '../context/AuthContext';
 import {pendientes} from '../services/offline';
+import {cajaVieja,recordarCaja} from '../services/cajaActual';
 import '../styles/caja.css';
 
 const money=n=>Number(n??0).toLocaleString('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:2,maximumFractionDigits:2});
@@ -10,6 +11,8 @@ const hora=d=>d?new Date(d).toLocaleTimeString('es-AR',{hourCycle:'h23',hour:'2-
 const medio=m=>({efectivo:'Efectivo',transferencia:'Transferencia',billetera_virtual:'Billetera virtual',debito:'Débito',credito:'Crédito',mercado_pago:'Mercado Pago',mixto:'Mixto sin desglose',fiado:'Fiado (sin cobrar)'}[m]||m);
 // Pago mixto con desglose: muestra cuánto fue en efectivo y cuánto por transferencia.
 const medioMovimiento=m=>m.medioPago==='mixto'&&m.montoEfectivo!=null?`Mixto: ${money(m.montoEfectivo)} efectivo + ${money(m.montoTransferencia)} transf.`:medio(m.medioPago);
+// La venta se nombra por su número corto (el mismo del historial), no por el código interno VTA-….
+const descripcionMovimiento=m=>{const n=/^(venta|anulacion)-(\d+)$/.exec(m.id);if(!n)return m.descripcion;return n[1]==='venta'?`Venta #${n[2]}`:[`Venta #${n[2]}`,m.descripcion?.trim()].filter(Boolean).join(' · ');};
 const cents=v=>Math.round(Number(v)*100);
 
 // Un turno pertenece a la jornada del día en que se abrió, aunque cierre después de medianoche.
@@ -55,7 +58,7 @@ function Resumen({caja}) {
 }
 function Movimientos({data,onPage,busy}) {
   const cols=['Fecha y hora','Tipo de operación','Descripción o motivo','Usuario responsable','Medio de pago','Importe','Efecto en efectivo'];
-  return <section className="panel"><h2>Movimientos del turno</h2><p className="muted">Cada venta aparece una vez. Su anulación, si existe, se muestra por separado para explicar el reintegro.</p><div className="table-scroll"><table className="caja-tabla"><thead><tr>{cols.map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{data?.registros?.length?data.registros.map(m=><tr key={m.id} className={Number(m.efectoEfectivo)<0?'caja-negativo':''}><td data-label={cols[0]}>{date(m.fecha)}</td><td data-label={cols[1]}>{m.tipo}</td><td data-label={cols[2]}>{m.descripcion}</td><td data-label={cols[3]}>{m.responsable||'Usuario no disponible'}</td><td data-label={cols[4]}>{medioMovimiento(m)}</td><td data-label={cols[5]}>{money(m.importe)}</td><td data-label={cols[6]}>{Number(m.efectoEfectivo)>0?'+':''}{money(m.efectoEfectivo)}</td></tr>):<tr><td colSpan="7">Todavía no hay movimientos en este turno.</td></tr>}</tbody></table></div>{data&&<Paginacion {...data} onChange={onPage} busy={busy}/>}</section>;
+  return <section className="panel"><h2>Movimientos del turno</h2><p className="muted">Cada venta aparece una vez. Su anulación, si existe, se muestra por separado para explicar el reintegro.</p><div className="table-scroll"><table className="caja-tabla"><thead><tr>{cols.map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{data?.registros?.length?data.registros.map(m=><tr key={m.id} className={Number(m.efectoEfectivo)<0?'caja-negativo':''}><td data-label={cols[0]}>{date(m.fecha)}</td><td data-label={cols[1]}>{m.tipo}</td><td data-label={cols[2]}>{descripcionMovimiento(m)}</td><td data-label={cols[3]}>{m.responsable||'Usuario no disponible'}</td><td data-label={cols[4]}>{medioMovimiento(m)}</td><td data-label={cols[5]}>{money(m.importe)}</td><td data-label={cols[6]}>{Number(m.efectoEfectivo)>0?'+':''}{money(m.efectoEfectivo)}</td></tr>):<tr><td colSpan="7">Todavía no hay movimientos en este turno.</td></tr>}</tbody></table></div>{data&&<Paginacion {...data} onChange={onPage} busy={busy}/>}</section>;
 }
 export default function CajaPage() {
   const {usuario,esVendedor}=useAuth();
@@ -70,7 +73,7 @@ export default function CajaPage() {
     const v=++version.current;setLoading(true);
     try {
       const [a,h]=await Promise.all([apiFetch(`/cajas/actual?pagina=${movPage}`),apiFetch(`/cajas/historial?pagina=${page}`)]);
-      if(v===version.current){setActual(a);setHistorial(h);setError('');}
+      if(v===version.current){recordarCaja(usuario,a.caja);setActual(a);setHistorial(h);setError('');}
     }catch(e){if(v===version.current)setError(e.message);}
     finally{if(v===version.current)setLoading(false);}
   }
@@ -115,6 +118,7 @@ export default function CajaPage() {
           <p className="caja-jornada">Jornada del <b>{jornada(caja.fechaApertura)}</b>{cruzaMedianoche(caja.fechaApertura)&&<span className="caja-chip caja-chip-noche">Cruzó la medianoche: las ventas siguen en este turno</span>}</p>
           <p className="muted">Apertura: {date(caja.fechaApertura)}</p>
         </div>
+        {cajaVieja(caja)&&<p className="notice caja-vieja" role="status"><strong>Esta caja lleva más de 24 horas abierta.</strong> Conviene rendirla y cerrarla, y abrir una nueva para el próximo turno. Mientras tanto podés seguir vendiendo.</p>}
         <Resumen caja={caja}/>
       </section>
 

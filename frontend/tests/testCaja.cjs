@@ -17,8 +17,8 @@ async function main(){
     console.log('Navegador iniciado; verificando venta sin caja.');
     await page.goto(url+'/ventas');
     await page.getByRole('button',{name:/Agregar Alimento/}).click();
-    await page.getByRole('button',{name:'Confirmar venta',exact:true}).click();
-    await expect(page.getByRole('alert')).toContainText('Primero tenés que abrir la caja');
+    await expect(page.getByRole('alert')).toContainText('necesitás una caja abierta');
+    await expect(page.getByRole('button',{name:'Confirmar venta',exact:true})).toBeDisabled();
     await page.getByRole('link',{name:'Ir a Caja'}).click();
     await page.getByLabel('Dinero inicial',{exact:true}).fill('20000');
     await page.getByRole('button',{name:'Abrir caja',exact:true}).click();
@@ -28,7 +28,7 @@ async function main(){
       await page.getByRole('link',{name:'Ventas',exact:true}).click();
       await page.getByRole('button',{name:/Agregar Alimento/}).click();
       await page.getByRole('spinbutton',{name:/Cantidad de/}).fill(String(cantidad));
-      await page.getByLabel('Medio de pago').selectOption(medio);
+      await page.getByRole('button',{name:{efectivo:'Efectivo',transferencia:'Transferencia'}[medio],exact:true}).click();
       await page.getByRole('button',{name:'Confirmar venta',exact:true}).click();
       // Transferencia: primero la ventana de cobro (alias + monto), se confirma a mano.
       if(medio==='transferencia')await page.getByRole('button',{name:'Me llegó la transferencia'}).click();

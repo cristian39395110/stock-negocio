@@ -116,7 +116,7 @@ const tenants=[];let browser,server;const logging=db.options.logging;
   await page.getByRole('button',{name:'Agregar Venta líquido - 500 ml',exact:true}).click();
   await page.getByLabel('Buscar por nombre',{exact:true}).fill('Venta kilos');await page.getByRole('button',{name:'Agregar Venta kilos - kg',exact:true}).click();
   await page.getByLabel('Cantidad de Venta kilos kg',{exact:true}).fill('0.25');
-  await page.getByLabel('Medio de pago').selectOption('debito');await page.getByLabel('Descuento adicional autorizado',{exact:true}).fill('10');
+  await page.getByRole('button',{name:'Débito',exact:true}).click();await page.getByLabel('Descuento adicional autorizado',{exact:true}).fill('10');
   await expect(page.locator('.sale-total')).toContainText('1.385,00');
   const confirmar=page.getByRole('button',{name:'Confirmar venta',exact:true});await expect(confirmar).toBeEnabled();
   res=page.waitForResponse(r=>r.url().endsWith('/api/ventas')&&r.request().method()==='POST');

@@ -1,14 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ChevronLeft, ChevronRight, Pencil, Receipt, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, Pencil, Printer, Receipt, RotateCcw, X } from 'lucide-react';
 import { apiFetch } from '../services/api';
 import { money } from './ComercioUI';
-import { formatoCantidad, tipoUnidad } from '../services/ventaFraccionada';
+import { NOMBRE_MEDIO as MEDIOS, imprimirTicket, precioModificado, textoLinea, ticketDeVenta } from '../services/ticketVenta';
 import { facturasDeVentas, useFacturacion, verComprobante } from '../services/facturacion';
 // Ventanas de factura electrónica: se descargan recién cuando se usan.
 const FacturarVenta = React.lazy(() => import('./FacturarVenta'));
 const ComprobanteVista = React.lazy(() => import('./ComprobanteVista'));
 
-const MEDIOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', debito: 'Débito', credito: 'Crédito', mercado_pago: 'Mercado Pago', mixto: 'Mixto', fiado: 'Fiado' };
 const POR_PAGINA = 20;
 
 // Rango de fechas local (día completo) para cada período.
@@ -24,21 +23,8 @@ function rango(periodo, desde, hasta) {
   return [null, null];
 }
 
-const precioModificado = d => /^Precio modificado manualmente/.test(d.descripcionPromocion || '');
 const motivoAnulacion = v => (String(v.observaciones || '').match(/\[Anulada: ([^\]]*)\]/) || [])[1] || null;
 const fechaHora = f => f ? new Date(f).toLocaleString('es-AR', { hourCycle: 'h23', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
-
-/** "400 g × $1.500/kg" para fraccionados; "2 × Bolsa 15 kg" para el resto. */
-function textoLinea(d) {
-  const unidad = d.unidadVenta;
-  const factor = Number(d.factorConversion || 1);
-  const cantidad = Number(d.cantidad);
-  const precio = Number(d.precioUnitario);
-  if (tipoUnidad(unidad) !== 'otra' && factor === 1 && !Number.isInteger(cantidad)) {
-    return `${formatoCantidad(d.cantidadBase ?? cantidad, unidad)} × ${money(precio)}/${tipoUnidad(unidad) === 'kg' ? 'kg' : 'L'}`;
-  }
-  return `${cantidad.toLocaleString('es-AR', { maximumFractionDigits: 3 })} × ${d.nombrePresentacion || 'unidad'} (${money(precio)} c/u)`;
-}
 
 export default function HistorialVentas({ usuario, esDueno, productos = [], version = 0, ventaInicial, onAnulada }) {
   const [periodo, setPeriodo] = useState('hoy');
@@ -288,6 +274,10 @@ export default function HistorialVentas({ usuario, esDueno, productos = [], vers
               <div><dt>Descuentos</dt><dd>{money(seleccion.descuento)}</dd></div>
               <div className="hv-total"><dt>Total</dt><dd>{money(seleccion.total)}</dd></div>
             </dl>
+
+            <button type="button" className="btn btn-secondary hv-ticket" onClick={() => imprimirTicket(ticketDeVenta(seleccion, usuario?.forrajeria?.nombre))}>
+              <Printer size={16} aria-hidden="true" /> Imprimir ticket
+            </button>
 
             {factura && (
               <button type="button" className="hv-factura" onClick={async () => setViendoFactura(await verComprobante(factura.id))}>
