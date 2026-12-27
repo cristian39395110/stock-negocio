@@ -93,7 +93,7 @@ global.fetch = async (url, o) => {
       await M.ClienteCuenta.create({ forrajeriaId: t.id, nombre: 'Juana Pérez', telefono: '3511234567', limite: null, fechaLimitePago: null });
       const page = await entrar(vendedor), { boton, foto, escanear } = page;
       await expect(page).toHaveURL(/\/inicio$/);
-      await expect(page.getByRole('navigation', { name: 'Lo principal' }).getByRole('link')).toHaveText(['Vender', 'Buscar precio', 'Fiados', 'Caja']);
+      await expect(page.getByRole('navigation', { name: 'Lo principal' }).getByRole('link')).toHaveText(['Vender', 'Buscar precio', 'Llegó mercadería', 'Fiados', 'Caja']);
       await expect(page.getByRole('link', { name: /Equipo|Reportes|Actualizar precios/ })).toHaveCount(0);
       await foto('390-inicio-vendedor');
       await page.getByRole('link', { name: 'Vender', exact: true }).click();
@@ -282,9 +282,24 @@ global.fetch = async (url, o) => {
       await page.getByRole('tab', { name: 'Historial' }).click(); await boton(`Venta ${v.id}`).click(); await boton('Anular / devolver').click(); await page.getByLabel('Motivo de la anulación').fill('Se arrepintió'); await boton('Confirmar anulación').click(); await foto('1366-anular-clave');
       v = await ultima(t); assert.equal(v.estado, 'confirmada'); await page.clave(); await expect(page.locator('.hv-aviso-anulada')).toContainText('autorizó Rosa Dueña'); v = await ultima(t); assert.equal(v.estado, 'anulada'); assert.equal(Number((await P(arroz.id)).stock), 32);
       await boton('Cerrar detalle').click();
+      // Llegó mercadería: el vendedor cuenta (normal y fácil) y el dueño autoriza con su clave.
+      const contar = async (p, nombre) => {
+        await escanearEn(p, '7790000000000'); await expect(p.getByText(/no está cargado. Apartá ese producto/)).toBeVisible();
+        await escanearEn(p, arroz.codigo); if (nombre === '390') { await p.getByLabel('¿Cuántos llegaron?').fill('5'); await p.boton('Seguir').click(); } else await p.getByLabel('Cuántos llegaron de Arroz Gallo 1 kg').fill('8');
+        await expect(p.locator('.lm-lista li')).toHaveCount(1); assert.doesNotMatch(await p.locator('main').innerText(), /costo|\$/i);
+        const antes = Number((await P(arroz.id)).stock); await p.boton('Terminar y sumar al stock').click(); await expect(p.getByRole('dialog', { name: 'Clave del dueño' })).toContainText('× Arroz Gallo 1 kg'); await p.foto(`${nombre}-vendedor-llego-clave`);
+        assert.equal(Number((await P(arroz.id)).stock), antes); await p.clave('equivocada'); await expect(p.getByText('Esa no es la clave del dueño')).toBeVisible(); await p.clave(); await expect(p.getByText('Listo, ya está en el stock')).toBeVisible();
+        return Number((await P(arroz.id)).stock) - antes;
+      };
+      const escanearEn = (p, c) => p.escanear(c);
+      await page.getByRole('link', { name: 'Llegó mercadería' }).click(); assert.equal(await contar(page, '1366'), 8);
+      await vendedor.update({ modoFacil: true }); const cel = await entrar(vendedor); await cel.getByRole('link', { name: 'Llegó mercadería' }).click(); assert.equal(await contar(cel, '390'), 5); assert.deepEqual(cel.errores, []); await vendedor.update({ modoFacil: false });
+      assert.equal((await P(arroz.id)).costo, '400.0000');
       for (const ruta of ['Caja', 'Fiados', 'Productos y stock']) { await page.getByRole('link', { name: ruta, exact: true }).click(); await page.waitForTimeout(500); }
       const conCosto = respuestas.filter(([, x]) => /"[^"]*(costo|ganancia|margen|recargo)[^"]*":/i.test(x)); assert.ok(respuestas.length > 8); assert.deepEqual(conCosto.map(x => x[0]), []); assert.deepEqual(page.errores, []);
-      const jefa = await entrar(dueno, { width: 1366, height: 768 }); await jefa.getByRole('link', { name: 'Equipo' }).click(); await expect(jefa.getByText(/Anular la venta #/)).toBeVisible(); await expect(jefa.getByText('Clave equivocada')).toBeVisible(); await jefa.foto('1366-permisos-dados');
+      const jefa = await entrar(dueno, { width: 1366, height: 768 }); await jefa.getByRole('link', { name: 'Equipo' }).click(); await expect(jefa.getByText(/Anular la venta #/)).toBeVisible(); await expect(jefa.getByText('Clave equivocada').first()).toBeVisible(); await jefa.foto('1366-permisos-dados');
+      await expect(jefa.getByText('Sumar al stock lo que llegó (1 producto)').first()).toBeVisible();
+      ok('llegó mercadería como vendedor, en modo normal y fácil: no ve costos y entra al stock recién con la clave del dueño.');
       ok(`vendedor: ${respuestas.length} respuestas de la API sin costos; precio, descuento y anulación piden la clave y queda quién autorizó.`);
       // Sin internet no se puede autorizar
       await page.getByRole('link', { name: 'Ventas', exact: true }).click(); await page.waitForTimeout(500); await escanear(arroz.codigo); await page.context().setOffline(true); await boton('Modificar precio de Arroz Gallo 1 kg').click(); await page.getByLabel('Precio de la línea Arroz Gallo 1 kg').fill('1'); await boton('Aplicar precio').click(); await page.clave(); await expect(page.getByText(/Sin internet no se puede comprobar/)).toBeVisible();
@@ -309,7 +324,7 @@ global.fetch = async (url, o) => {
       };
       await Promise.all([[390, 844], [980, 800], [1366, 768]].flatMap(([width, height]) => [dueno, vendedor].map(async u => {
         const page = await entrar(u, { width, height }), rol = u.rol === 'dueño' ? 'dueno' : 'vendedor';
-        const rutas = ['inicio', 'ventas', 'buscar-precio', 'fiados', 'caja', 'productos', ...(rol === 'dueno' ? ['ingreso-mercaderia', 'precios', 'productos?nuevo=1', 'equipo'] : [])];
+        const rutas = ['inicio', 'ventas', 'buscar-precio', 'ingreso-mercaderia', 'fiados', 'caja', 'productos', ...(rol === 'dueno' ? ['precios', 'productos?nuevo=1', 'equipo'] : [])];
         for (const ruta of rutas) {
           await page.goto(`${url}/${ruta}`); await page.waitForTimeout(700); const nombre = `${width}-${rol}-${ruta.replace('?nuevo=1', '-nuevo')}`;
           await revisar(page, nombre); await page.foto(nombre);

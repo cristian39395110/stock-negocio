@@ -5,18 +5,27 @@ const { Forrajeria, Producto, PresentacionProducto, HistorialPrecio, Auditoria }
 const { Op } = require('sequelize');
 const D = require('./cantidadesService');
 const comercial = require('./productoComercialService');
+const autorizacion = require('./autorizacionService');
 const id = v => { const n = Number(v); if (!Number.isSafeInteger(n) || n <= 0) throw new Error('Producto inválido.'); return n; };
 
+// El vendedor solo cuenta: no manda costos ni precios, y necesita la clave del dueño para esa lista exacta.
 async function ingresar(tenant, usuario, body = {}) {
   const { clave, renglones } = body;
   if (typeof clave !== 'string' || !/^[0-9a-f-]{36}$/i.test(clave)) throw new Error('Falta la clave de la carga. Recargá la pantalla.');
   if (!Array.isArray(renglones) || !renglones.length) throw new Error('No hay productos para sumar al stock.');
   if (renglones.length > 300) throw new Error('Se pueden cargar hasta 300 productos por vez.');
-  return db.transaction(async transaction => {
+  const esVendedor = usuario.rol === 'vendedor';
+  if (esVendedor && renglones.some(r => r?.costoCompra !== undefined || r?.precios !== undefined)) throw Object.assign(new Error('Los costos y los precios los carga el dueño.'), { status: 403 });
+  let permiso = null;
+  const resultado = await db.transaction(async transaction => {
     // Con el negocio bloqueado, un doble toque de "Terminar" espera y después encuentra la carga ya hecha.
     await Forrajeria.findByPk(tenant, { transaction, lock: transaction.LOCK.UPDATE });
     const previa = await Auditoria.findOne({ where: { forrajeriaId: tenant, accion: 'llego_mercaderia', detalles: { [Op.like]: `%${clave}%` } }, transaction });
     if (previa) return { repetido: true, productos: JSON.parse(previa.detalles).productos, precios: 0 };
+    if (esVendedor) {
+      permiso = autorizacion.buscar(tenant, usuario, body.permisos, 'llego_mercaderia', { clave, renglones });
+      if (!permiso) throw Object.assign(new Error('Para sumar la mercadería al stock hace falta la clave del dueño.'), { status: 403, codigo: 'FALTA_AUTORIZACION' });
+    }
     const vistos = new Set(), preciosVistos = new Map();
     let precios = 0;
     const detalle = [];
@@ -54,8 +63,10 @@ async function ingresar(tenant, usuario, body = {}) {
       }
       detalle.push({ productoId, presentacionId, cantidad: String(r.cantidad), costo: conCosto ? String(r.costoCompra) : null });
     }
-    await Auditoria.create({ forrajeriaId: tenant, usuarioId: usuario.id, accion: 'llego_mercaderia', modulo: 'inventario', detalles: JSON.stringify({ clave, productos: detalle.length, renglones: detalle }) }, { transaction });
+    await Auditoria.create({ forrajeriaId: tenant, usuarioId: usuario.id, accion: 'llego_mercaderia', modulo: 'inventario', detalles: JSON.stringify({ clave, productos: detalle.length, renglones: detalle, ...autorizacion.registro(usuario, permiso) }) }, { transaction });
     return { repetido: false, productos: detalle.length, precios };
   });
+  if (permiso) autorizacion.gastar([permiso]);
+  return resultado;
 }
 module.exports = { ingresar };

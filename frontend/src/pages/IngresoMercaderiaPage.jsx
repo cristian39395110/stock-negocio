@@ -15,6 +15,16 @@ function vistaGuardada() {
 
 // Carga de remitos con IA en su propia página, separada del catálogo de productos.
 export default function IngresoMercaderiaPage() {
+  return useAuth().usuario?.rol === 'vendedor' ? <ContarComoVendedor /> : <IngresoDelDueno />;
+}
+
+// El vendedor solo cuenta lo que llegó; se suma al stock cuando el dueño escribe su clave.
+function ContarComoVendedor() {
+  const { modoFacil } = useAuth();
+  return <div className={modoFacil ? 'mf-pagina' : ''}><h1>Llegó mercadería</h1><p>Escaneá y contá lo que llegó. Se suma al stock cuando el dueño escribe su clave.</p><LlegoMercaderia facil={modoFacil} /></div>;
+}
+
+function IngresoDelDueno() {
   const navigate = useNavigate();
   const proveedores = useResource('/proveedores');
   const [mensaje, setMensaje] = useState('');

@@ -20,7 +20,8 @@ router.get("/:id", comercial.obtener);
 // Solo dueño (o superadmin) puede crear, modificar precios/costos y stock
 router.post("/", permitirRoles("dueño", "superadmin"), comercial.crear);
 // Llegó mercadería (escanear y contar): toda la lista junta.
-router.post("/ingreso-mercaderia", permitirRoles("dueño", "superadmin"), comercial.ingresarMercaderia);
+// El vendedor también cuenta lo que llegó, pero el servicio le exige la clave del dueño.
+router.post("/ingreso-mercaderia", permitirRoles("dueño", "superadmin", "vendedor"), comercial.ingresarMercaderia);
 router.put("/:id", permitirRoles("dueño", "superadmin"), comercial.actualizar);
 router.post("/:id/stock", permitirRoles("dueño", "superadmin"), comercial.ajustar);
 router.delete("/:id", permitirRoles("dueño", "superadmin"), comercial.eliminar);

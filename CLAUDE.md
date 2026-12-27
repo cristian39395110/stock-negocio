@@ -90,11 +90,11 @@ Cuando un negocio escanea un código o escribe un nombre (por ejemplo "pure"), s
 
 ## Permisos del vendedor
 - Nunca recibe costos, ganancias, márgenes ni el valor del stock: `costosVendedorService.js` los saca de toda respuesta de la API. Un dato nuevo de costo tiene que tener costo, ganancia, margen o recargo en el nombre para que se saque solo.
-- Cambiar un precio, hacer un descuento o anular (aun una venta propia) pide la clave del dueño (`autorizacionService.js`). El permiso vale 15 minutos, una sola vez y para esos datos exactos. Queda anotado quién pidió y quién autorizó (Equipo → "Permisos dados con tu clave").
+- Cambiar un precio, hacer un descuento, anular (aun una venta propia) o sumar al stock lo que llegó pide la clave del dueño (`autorizacionService.js`). El permiso vale 15 minutos, una sola vez y para esos datos exactos. Queda anotado quién pidió y quién autorizó (Equipo → "Permisos dados con tu clave").
 - Los permisos usados se recuerdan en memoria: pm2 tiene que correr una sola instancia. Sin internet no se puede autorizar.
 
 ## Llegó mercadería
-- "Escanear y contar" (`LlegoMercaderia.jsx`, `POST /productos/ingreso-mercaderia`): solo dueño. Nada entra al stock hasta "Terminar", que guarda todo o nada y no se duplica si se reintenta.
+- "Escanear y contar" (`LlegoMercaderia.jsx`, `POST /productos/ingreso-mercaderia`). El vendedor también cuenta, pero sin costos, precios ni alta de productos, y al terminar el dueño escribe su clave (vale para esa lista exacta). Nada entra al stock hasta "Terminar", que guarda todo o nada y no se duplica si se reintenta.
 - Si la IA no está segura de una columna del Excel, pregunta (error 409 `FALTA_COLUMNA`) en vez de adivinar.
 - Toda actualización de precios pasa por la lista Antes / Ahora (`ListaPrecios.jsx`), que marca los aumentos de más del 30 %.
 

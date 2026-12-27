@@ -12,6 +12,7 @@ import { buscarCodigo, cuerpoIngresoContado, formasDeLlegar, nuevaClave, precios
 import { mensajeFacil, pesos } from '../services/mensajesFaciles';
 import AltaRapidaProducto from './AltaRapidaProducto';
 import CamaraEscaner from './CamaraEscaner';
+import ClaveDueno from './ClaveDueno';
 import ImagenProducto from './ImagenProducto';
 import '../styles/llegoMercaderia.css';
 
@@ -19,10 +20,13 @@ const leerBorrador = k => { try { return JSON.parse(sessionStorage.getItem(k)) |
 
 /**
  * "Llegó mercadería" → Escanear y contar. Nada se suma al stock hasta "Terminar y sumar al stock".
+ *  El vendedor solo cuenta: no ve costos ni precios, y al terminar el dueño escribe su clave.
  *  facil: de a un producto, con preguntas grandes. Si no, se escanean varios seguidos y se revisa la lista al final.
  */
 export default function LlegoMercaderia({ facil = false, proveedores = [] }) {
   const { usuario } = useAuth();
+  const soloCuenta = usuario?.rol === 'vendedor';
+  const [pidiendo, setPidiendo] = useState(false);
   const llave = `llego.${usuario?.id}`;
   const catalogo = useResource('/productos');
   const productos = catalogo.data?.productos || [];
@@ -87,11 +91,12 @@ export default function LlegoMercaderia({ facil = false, proveedores = [] }) {
     const hallado = buscarCodigo(productos, c);
     if (hallado) { avisoOk(); empezar(hallado.producto, hallado.presentacion, hallado.exacta); return; }
     avisoError();
+    if (soloCuenta) { setAviso(''); setError(`El código ${c} no está cargado. Apartá ese producto y avisale al dueño.`); return; }
     setCamara(false); setAviso('');
     setAlta({ codigo: c, cantidad: proxima });
     irArriba();
   }
-  useLectorCodigo(leer, !alta && !hecho && !busy);
+  useLectorCodigo(leer, !alta && !hecho && !busy && !pidiendo);
 
   function enter(e) {
     if (e.key !== 'Enter') return;
@@ -116,17 +121,21 @@ export default function LlegoMercaderia({ facil = false, proveedores = [] }) {
     if (sinFoto) setError(sinFoto);
   }
 
+  async function enviar(permiso) {
+    const r = await apiFetch('/productos/ingreso-mercaderia', { method: 'POST', body: JSON.stringify({ ...cuerpoIngresoContado(clave.current, filas), ...(permiso ? { permisos: [permiso] } : {}) }) });
+    setHecho({ productos: r.resultado.productos, precios: r.resultado.precios, total });
+    setPidiendo(false);
+    setRenglones([]);
+    clave.current = nuevaClave();
+    catalogo.load();
+    irArriba();
+  }
   async function terminar() {
     if (busy || pendiente || !filas.length) return;
-    setBusy(true); setError('');
-    try {
-      const r = await apiFetch('/productos/ingreso-mercaderia', { method: 'POST', body: JSON.stringify(cuerpoIngresoContado(clave.current, filas)) });
-      setHecho({ productos: r.resultado.productos, precios: r.resultado.precios, total });
-      setRenglones([]);
-      clave.current = nuevaClave();
-      catalogo.load();
-      irArriba();
-    } catch (e) { setError(facil ? mensajeFacil(e.message) : e.message); }
+    setError('');
+    if (soloCuenta) { setPidiendo(true); return; }
+    setBusy(true);
+    try { await enviar(); } catch (e) { setError(facil ? mensajeFacil(e.message) : e.message); }
     finally { setBusy(false); }
   }
 
@@ -139,7 +148,7 @@ export default function LlegoMercaderia({ facil = false, proveedores = [] }) {
       <div className="lm-hecho" role="status">
         <CheckCircle2 size={72} aria-hidden="true" />
         <h2>Listo, ya está en el stock</h2>
-        <p>Entraron {hecho.productos} producto{hecho.productos === 1 ? '' : 's'} por {pesos(hecho.total)}{hecho.precios > 0 ? ` y cambiaron ${hecho.precios} precio${hecho.precios === 1 ? '' : 's'} de venta` : ''}.</p>
+        <p>Entraron {hecho.productos} producto{hecho.productos === 1 ? '' : 's'}{!soloCuenta && ` por ${pesos(hecho.total)}`}{hecho.precios > 0 ? ` y cambiaron ${hecho.precios} precio${hecho.precios === 1 ? '' : 's'} de venta` : ''}.</p>
         <button type="button" className={btnSi} onClick={() => setHecho(null)}><Truck size={t} aria-hidden="true" /> Cargar más mercadería</button>
       </div>
     );
@@ -158,7 +167,7 @@ export default function LlegoMercaderia({ facil = false, proveedores = [] }) {
     <div className="lm">
       {(error || catalogo.error) && <p className="error" role="alert">{facil ? mensajeFacil(error || catalogo.error) : error || catalogo.error}</p>}
       {guiado ? (
-        <Guiado key={guiado.renglon.id} inicio={guiado} productos={productos} existentes={renglones} onListo={guardarRenglon} onCancelar={() => setGuiado(null)} />
+        <Guiado key={guiado.renglon.id} inicio={guiado} productos={productos} existentes={renglones} soloCuenta={soloCuenta} onListo={guardarRenglon} onCancelar={() => setGuiado(null)} />
       ) : (
         <section className="lm-buscar">
           <label className={facil ? 'mf-campo' : 'lm-campo lm-campo-ancho'}>Escaneá el producto o escribí el nombre
@@ -171,7 +180,8 @@ export default function LlegoMercaderia({ facil = false, proveedores = [] }) {
           {texto.length >= 2 && (
             <ul className="lm-hallados">
               {hallados.map(p => <li key={p.id}><button type="button" className={btn} onClick={() => elegir(p)}><ImagenProducto src={p.imagen} className="lm-foto-chica" /> {nombreProducto(p)}</button></li>)}
-              {catalogo.data && !/^\d+$/.test(texto) && <li><button type="button" className={btn} onClick={() => { setAlta({ nombre: texto, cantidad: proxima }); setQ(''); }}><CirclePlus size={t} aria-hidden="true" /> No está: cargar “{texto}” como producto nuevo</button></li>}
+              {soloCuenta && catalogo.data && !hallados.length && <li>No encontramos “{texto}”. Apartá ese producto y avisale al dueño.</li>}
+              {!soloCuenta && catalogo.data && !/^\d+$/.test(texto) && <li><button type="button" className={btn} onClick={() => { setAlta({ nombre: texto, cantidad: proxima }); setQ(''); }}><CirclePlus size={t} aria-hidden="true" /> No está: cargar “{texto}” como producto nuevo</button></li>}
             </ul>
           )}
           {aviso && <p className="lm-anotado" role="status"><Check size={18} aria-hidden="true" /> {aviso}</p>}
@@ -189,15 +199,15 @@ export default function LlegoMercaderia({ facil = false, proveedores = [] }) {
                 <ImagenProducto src={f.producto.imagen} className="lm-foto-chica" alternativa={<span className="lm-foto-chica" aria-hidden="true" />} />
                 <strong className="lm-nombre">{nombre}</strong>
                 {facil ? (
-                  <p className="lm-datos">{formatoNumero(f.numero)} × {f.presentacion.nombre} · Costo {pesos(f.costoFinal)}{f.precios.map(p => <span key={p.id}> · Precio de venta: {pesos(p.ahora)}</span>)}</p>
+                  <p className="lm-datos">{formatoNumero(f.numero)} × {f.presentacion.nombre}{!soloCuenta && <> · Costo {pesos(f.costoFinal)}</>}{f.precios.map(p => <span key={p.id}> · Precio de venta: {pesos(p.ahora)}</span>)}</p>
                 ) : (
                   <div className="lm-campos">
                     {formas.length > 1 && <label>Llegó en<select aria-label={`Cómo llegó ${nombre}`} value={f.presentacion.id} onChange={e => cambiar(f.id, { presentacionId: Number(e.target.value), costo: null, decision: null, precios: {} })}>{formas.filter(x => x.id === f.presentacion.id || !de(f.producto, x)).map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>}
                     <label>Cuántos<input aria-label={`Cuántos llegaron de ${nombre}`} inputMode="decimal" value={f.cantidad} onChange={e => cambiar(f.id, { cantidad: e.target.value })} /></label>
-                    <label>Costo de cada uno<input aria-label={`Costo de ${nombre}`} inputMode="decimal" placeholder={String(f.costoAntes)} value={f.costo ?? ''} onChange={e => cambiar(f.id, { costo: e.target.value || null, decision: null, precios: {} })} /></label>
+                    {!soloCuenta && <label>Costo de cada uno<input aria-label={`Costo de ${nombre}`} inputMode="decimal" placeholder={String(f.costoAntes)} value={f.costo ?? ''} onChange={e => cambiar(f.id, { costo: e.target.value || null, decision: null, precios: {} })} /></label>}
                   </div>
                 )}
-                <strong className="lm-total-linea">{pesos(f.total)}</strong>
+                {!soloCuenta && <strong className="lm-total-linea">{pesos(f.total)}</strong>}
                 <div className="lm-acciones">
                   {facil && <button type="button" className={btn} disabled={!!guiado} aria-label={`Corregir ${nombre}`} onClick={() => { setGuiado({ paso: 'cantidad', renglon: renglones.find(r => r.id === f.id), producto: f.producto, corrigiendo: true }); irArriba(); }}><Pencil size={t} aria-hidden="true" /> Corregir</button>}
                   <button type="button" className={btn} aria-label={`Sacar ${nombre}`} onClick={() => sacar(f.id)}><Trash2 size={t} aria-hidden="true" /> Sacar</button>
@@ -208,11 +218,14 @@ export default function LlegoMercaderia({ facil = false, proveedores = [] }) {
           })}
         </ul>
         <div className="lm-pie">
-          <p><span>Total</span> <strong>{pesos(total)}</strong></p>
+          {soloCuenta ? <p>Al terminar, el dueño escribe su clave.</p> : <p><span>Total</span> <strong>{pesos(total)}</strong></p>}
           {pendiente && <p className="lm-pendiente" role="status">En {nombreProducto(pendiente.producto)} falta {pendiente.falta}.</p>}
           <button type="button" className={`${btnSi} lm-terminar`} disabled={busy || !!guiado || !filas.length || !!pendiente} onClick={terminar}><CheckCircle2 size={t} aria-hidden="true" /> {busy ? 'Guardando…' : 'Terminar y sumar al stock'}</button>
         </div>
       </section>
+      {pidiendo && <ClaveDueno titulo="Sumar al stock lo que llegó" accion="llego_mercaderia" datos={cuerpoIngresoContado(clave.current, filas)}
+        detalle={`${filas.slice(0, 8).map(f => `${formatoNumero(f.numero)} × ${nombreProducto(f.producto)}${formasDeLlegar(f.producto).length > 1 ? ` (${f.presentacion.nombre})` : ''}`).join(' · ')}${filas.length > 8 ? ` · y ${filas.length - 8} más` : ''}`}
+        onAutorizado={({ permiso }) => enviar(permiso)} onCerrar={() => setPidiendo(false)} />}
     </div>
   );
 }
@@ -257,7 +270,7 @@ function OtroPrecio({ fila, facil, btn, btnSi, onDecidir, onVolver }) {
 }
 
 /** Modo fácil: una pregunta por vez para un producto. */
-function Guiado({ inicio, productos, existentes, onListo, onCancelar }) {
+function Guiado({ inicio, productos, existentes, soloCuenta = false, onListo, onCancelar }) {
   const [paso, setPaso] = useState(inicio.paso);
   const [r, setR] = useState(inicio.renglon);
   const [costo, setCosto] = useState('');
@@ -274,7 +287,7 @@ function Guiado({ inicio, productos, existentes, onListo, onCancelar }) {
     if (preciosSugeridos(producto, pr, valor).length) setPaso('precio'); else onListo(nuevo);
   };
   const seguir = () => {
-    if (inicio.costoSabido) onListo(r);
+    if (inicio.costoSabido || soloCuenta) onListo(r);
     else if (!(costoActual > 0)) setPaso('costoNuevo');
     else setPaso('costo');
   };

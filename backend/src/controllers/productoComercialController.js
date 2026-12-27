@@ -27,7 +27,7 @@ exports.eliminar=handler(async(req,res)=>{
   });res.json({ok:true,mensaje:'Producto eliminado. Su código de barras quedó libre para usarlo de nuevo.'});
 });
 exports.crear=handler(async(req,res)=>{const p=await service.crear(req.forrajeriaId,req.usuario.id,req.body);res.status(201).json({ok:true,mensaje:'Producto y presentaciones creados.',producto:safe(p,req.usuario.rol)});});
-exports.ingresarMercaderia=handler(async(req,res)=>{const r=await require('../services/ingresoMercaderiaService').ingresar(req.forrajeriaId,req.usuario,req.body);res.json({ok:true,mensaje:'Mercadería sumada al stock.',resultado:r});});
+exports.ingresarMercaderia=handler(async(req,res)=>{let r;try{r=await require('../services/ingresoMercaderiaService').ingresar(req.forrajeriaId,req.usuario,req.body);}catch(e){if(!e.status)throw e;return res.status(e.status).json({ok:false,codigo:e.codigo,mensaje:e.message});}res.json({ok:true,mensaje:'Mercadería sumada al stock.',resultado:r});});
 exports.ajustar=handler(async(req,res)=>{const p=await service.ajustar(req.forrajeriaId,req.usuario.id,req.params.id,req.body);res.json({ok:true,mensaje:'Inventario actualizado.',producto:safe(p,req.usuario.rol)});});
 // Cambia cuánto trae una presentación existente (bolsa que trae 22 kg aunque diga 20, pack x12 en vez de x6).
 // El nombre no se toca (el remito lo sigue reconociendo). Las ventas viejas guardaron su propio factor.

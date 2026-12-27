@@ -1,6 +1,7 @@
-// Clave del dueño: para cambiar un precio en la venta, hacer un descuento o anular, el vendedor pide permiso.
+// Clave del dueño: para cambiar un precio en la venta, hacer un descuento, anular o sumar al stock lo que llegó,
+// el vendedor pide permiso.
 // El dueño escribe su contraseña en la pantalla del vendedor y el servidor devuelve un permiso firmado que vale
-// 15 minutos, para esa sola acción (ese producto a ese precio, ese descuento o esa venta) y una sola vez.
+// 15 minutos, para esa sola acción (ese producto a ese precio, ese descuento, esa venta o esa lista de mercadería) y una sola vez.
 // La contraseña nunca se guarda ni se registra. Quién lo pidió y quién lo autorizó queda en la auditoría.
 const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
@@ -18,7 +19,13 @@ const id = v => { const n = Number(v); if (!Number.isSafeInteger(n) || n <= 0) t
 const ACCIONES = {
   precio_venta: d => ({ productoId: id(d.productoId), presentacionId: id(d.presentacionId), cantidad: D.fixed(D.quantity(d.cantidad)), precio: D.fixed(D.money(d.precio), 2) }),
   descuento: d => ({ importe: D.fixed(D.money(d.importe), 2) }),
-  anular_venta: d => ({ ventaId: id(d.ventaId) })
+  anular_venta: d => ({ ventaId: id(d.ventaId) }),
+  // Vale para esa carga y esa lista exacta: si después cambia una cantidad, hay que autorizar de nuevo.
+  llego_mercaderia: d => {
+    if (typeof d.clave !== 'string' || !/^[0-9a-f-]{36}$/i.test(d.clave) || !Array.isArray(d.renglones) || !d.renglones.length || d.renglones.length > 300) throw error('Datos de la autorización inválidos.');
+    const lista = d.renglones.map(r => `${id(r?.productoId)}:${id(r?.presentacionId)}:${D.fixed(D.quantity(r.cantidad))}`).sort();
+    return { clave: d.clave, productos: lista.length, huella: crypto.createHash('sha256').update(lista.join('|')).digest('hex') };
+  }
 };
 
 // Memoria del proceso (pm2 corre una sola instancia): intentos fallidos por vendedor y permisos ya usados.
@@ -90,7 +97,7 @@ async function historial(tenant) {
   const filas = await Auditoria.findAll({
     where: { forrajeriaId: tenant, [Op.or]: [
       { accion: 'autorizacion_rechazada' },
-      { accion: ['precio_manual_venta', 'descuento_autorizado', 'anular_venta'], detalles: { [Op.like]: '%"autorizo":%' } }
+      { accion: ['precio_manual_venta', 'descuento_autorizado', 'anular_venta', 'llego_mercaderia'], detalles: { [Op.like]: '%"autorizo":%' } }
     ] },
     order: [['id', 'DESC']], limit: 50
   });
@@ -98,7 +105,7 @@ async function historial(tenant) {
   const nombres = new Map((await Usuario.findAll({ where: { forrajeriaId: tenant }, attributes: ['id', 'nombre'] })).map(u => [u.id, u.nombre]));
   return filas.map(f => {
     let d = {}; try { d = JSON.parse(f.detalles); } catch { /* registro viejo */ }
-    return { id: f.id, fecha: f.createdAt, accion: f.accion === 'autorizacion_rechazada' ? d.accion : f.accion, rechazada: f.accion === 'autorizacion_rechazada', pidio: d.pidio || nombres.get(f.usuarioId) || '—', autorizo: d.autorizo || null, ventaId: d.ventaId || null, precioLista: d.precioLista || null, precioCobrado: d.precioCobrado || d.precio || null, importe: d.importe || null, total: d.total || null, motivo: d.motivo || null };
+    return { id: f.id, fecha: f.createdAt, accion: f.accion === 'autorizacion_rechazada' ? d.accion : f.accion, rechazada: f.accion === 'autorizacion_rechazada', pidio: d.pidio || nombres.get(f.usuarioId) || '—', autorizo: d.autorizo || null, ventaId: d.ventaId || null, precioLista: d.precioLista || null, precioCobrado: d.precioCobrado || d.precio || null, importe: d.importe || null, total: d.total || null, motivo: d.motivo || null, productos: d.productos || null };
   });
 }
 

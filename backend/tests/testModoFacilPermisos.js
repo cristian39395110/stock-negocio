@@ -132,6 +132,22 @@ const ok = t => console.log(`OK ${t}`);
     assert.equal(await M.StockMovimiento.count({ where: { productoId: arroz.id, tipo: 'ingreso', motivo: 'Llegó mercadería' } }), 1);
     const h = await M.HistorialPrecio.findOne({ where: { productoId: arroz.id, tipoCambio: 'precio_venta' } });
     assert.deepEqual([h.precioPresentacionAnterior, h.precioPresentacionNuevo], ['3400.00', '3800.00']);
+    // El vendedor cuenta: sin costos ni precios, y con la clave del dueño para esa lista exacta.
+    const cv = crypto.randomUUID(), contado = [{ productoId: arroz.id, presentacionId: arrozPr.id, cantidad: '7' }, { productoId: fideos.id, presentacionId: fideosPr.id, cantidad: '2' }];
+    const mandar = (u, renglones, permisos, c = cv) => pedir(u, 'POST', '/productos/ingreso-mercaderia', { clave: c, renglones, permisos });
+    r = await mandar(vend, contado); assert.deepEqual([r.status, r.codigo], [403, 'FALTA_AUTORIZACION']);
+    const pm = (await permiso(vend, claveDueno, 'llego_mercaderia', { clave: cv, renglones: contado })).permiso; assert.ok(pm);
+    assert.equal((await mandar(vend, contado.map(x => ({ ...x, cantidad: '70' })), [pm])).status, 403, 'otra cantidad no vale');
+    assert.equal((await mandar(vend, [{ ...contado[0], costoCompra: '1' }, contado[1]], [pm])).status, 403, 'no manda costos');
+    assert.equal((await mandar(vend, [{ ...contado[0], precios: [{ presentacionId: arrozPr.id, precio: '1' }] }, contado[1]], [pm])).status, 403, 'ni precios');
+    assert.equal((await mandar(vend2, contado, [pm])).status, 403, 'el permiso es de ese vendedor');
+    assert.equal(Number(await stock(arroz)), s0 + 10, 'nada entró sin permiso');
+    r = await mandar(vend, contado, [pm]); assert.equal(r.status, 200, r.mensaje); assert.ok(!/costo/i.test(r.texto));
+    assert.equal((await mandar(vend, contado, [pm])).resultado.repetido, true, 'doble toque');
+    assert.equal((await mandar(vend, contado, [pm], crypto.randomUUID())).status, 403, 'no sirve para otra carga');
+    const arroz3 = await M.Producto.findByPk(arroz.id); assert.deepEqual([Number(arroz3.stock), arroz3.costo, arroz3.precioVenta], [s0 + 17, arroz2.costo, '3800.00']);
+    assert.ok((await pedir(dueno, 'GET', '/autorizaciones')).autorizaciones.some(l => l.accion === 'llego_mercaderia' && l.productos === 2 && l.pidio === 'Vendedor' && l.autorizo === 'Dueña'));
+    ok('el vendedor cuenta lo que llegó: sin la clave del dueño no entra; no manda costos ni precios; queda quién autorizó.');
     ok('llegó mercadería: 3 productos de una; stock, costo promedio, bolsas cerradas, precio e historial; todo o nada y sin duplicar.');
   } finally { server.close(); }
 

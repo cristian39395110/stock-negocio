@@ -9,7 +9,7 @@ import ModoFacilSwitch from '../components/ModoFacilSwitch';
 const PRINCIPALES = [
   ['/ventas', 'Vender', ShoppingCart, 'mf-verde'],
   ['/buscar-precio', 'Buscar precio', Search],
-  ['/ingreso-mercaderia', 'Llegó mercadería', Truck, '', true],
+  ['/ingreso-mercaderia', 'Llegó mercadería', Truck],
   ['/fiados', 'Fiados', NotebookPen],
   ['/caja', 'Caja', Wallet]
 ];
@@ -37,7 +37,7 @@ export default function InicioFacilPage() {
     <div className="mf-pagina">
       <h1>Hola, {String(usuario?.nombre || '').split(' ')[0]}. ¿Qué querés hacer?</h1>
       <nav className="mf-inicio" aria-label="Lo principal">
-        {PRINCIPALES.filter(p => dueno || !p[4]).map(([ruta, texto, Icono, clase = '']) => (
+        {PRINCIPALES.map(([ruta, texto, Icono, clase = '']) => (
           <Link key={ruta} to={ruta} className={`mf-inicio-boton ${clase}`}><Icono size={44} aria-hidden="true" /> <span>{texto}</span></Link>
         ))}
       </nav>

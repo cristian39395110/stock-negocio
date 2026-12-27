@@ -69,7 +69,9 @@ test('el vendedor no tiene acceso a la carga de remitos',async({page})=>{
   await expect(page.getByRole('link',{name:'Ingreso de mercadería'})).toHaveCount(0);
   // Escribiendo la dirección a mano vuelve a Productos.
   await page.goto(baseURL+'/ingreso-mercaderia');
-  await expect(page).toHaveURL(/\/productos$/);
+  // Entra solo a contar lo que llegó: sin remitos con IA ni costos (la clave del dueño la exige el servidor).
+  await expect(page.getByRole('heading',{name:'Llegó mercadería'})).toBeVisible();
+  await expect(page.getByText(/factura|costo/i)).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Ingreso de mercadería'})).toHaveCount(0);
   expect(estado.contadores().analisis).toBe(0);
   expect(estado.errores).toEqual([]);
