@@ -12,9 +12,10 @@ const sequelize = require('../src/config/database');
 const { Usuario, Forrajeria, CatalogoReferencia, CatalogoDescarte, Producto } = require('../src/models');
 const { distancia, mejores, claveBusqueda } = require('../src/services/busquedaTexto');
 const { DIRECTORIO, invalidar } = require('../src/services/catalogoReferenciaService');
+const superService = require('../src/services/superService');
 const app = require('../src/app');
 
-let base, servidor, fotos;
+let base, servidor, fotos, superFalso;
 const pedir = async (ruta, { token, method = 'GET', body } = {}) => {
   const formulario = body instanceof FormData;
   const r = await fetch(`${base}/api${ruta}`, { method, headers: { ...(formulario ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body ? { body: formulario ? body : JSON.stringify(body) } : {}) });
@@ -73,7 +74,7 @@ const subir = (token, buffer) => { const f = new FormData(); f.append('archivo',
   console.log('\n[2] El dueño lo consulta por código, sin precios');
   const sinCero = await pedir(`/catalogo-referencia/codigo/${codigoPure.replace(/^0+/, '')}`, { token: dueno });
   igual(sinCero.producto?.nombre, 'Puré de tomate Marolio 520 g', 'encuentra el código aunque falte el 0 de adelante');
-  igual(Object.keys(sinCero.producto).sort(), ['categoria', 'codigo', 'contenido', 'imagen', 'marca', 'nombre'], 'no trae precios ni costos');
+  igual(Object.keys(sinCero.producto).sort(), ["categoria", "codigo", "contenido", "fuente", "imagen", "marca", "nombre"], 'no trae precios ni costos');
   const foto = await fetch(`${base}${sinCero.producto.imagen}`);
   igual([foto.status, foto.headers.get('content-type')], [200, 'image/png'], 'la foto se sirve desde el propio sistema');
   igual((await pedir(`/catalogo-referencia/codigo/${codigoFideo}`, { token: dueno })).producto.imagen, null, 'el que no tenía una foto válida queda sin foto');
@@ -139,6 +140,48 @@ const subir = (token, buffer) => { const f = new FormData(); f.append('archivo',
   await fs.promises.unlink(path.join(RAIZ, fotoNegocio)).catch(() => {});
   await fs.promises.unlink(path.join(DIRECTORIO, path.basename(ya.imagen))).catch(() => {});
 
+  console.log('\n[6] Primero el supermercado (canal privado), después el catálogo');
+  const CLAVE = 'c'.repeat(40);
+  let pedidosSuper = 0, superCaido = false;
+  const codigoSuperSolo = `7701${String(s).slice(-9)}`, segundoCodigo = `7702${String(s).slice(-9)}`;
+  superFalso = http.createServer((req, res) => {
+    if (req.url === '/api/v1/interno/catalogo-stock') {
+      pedidosSuper++;
+      if (superCaido || req.headers['x-clave-stock'] !== CLAVE) { res.writeHead(404); return res.end('{}'); }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ productos: [
+        { nombre: 'Puré de tomate Marolio del súper 520 g', categoria: 'Almacén', marca: '', foto: 77, presentaciones: [{ nombre: 'Unidad', contenido: '520 g', codigos: [codigoPure.replace(/^0+/, '')] }] },
+        { nombre: 'Aceite Natura girasol 900 ml', categoria: 'Almacén', marca: 'Natura', foto: 78, presentaciones: [{ nombre: 'Unidad', contenido: '900 ml', codigos: [codigoSuperSolo, `0${segundoCodigo}`] }] }
+      ] }));
+    }
+    if (req.url === '/media/77' || req.url === '/media/78') { res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(PNG); }
+    res.writeHead(404); res.end();
+  }).listen(0);
+  process.env.SUPER_URL = `http://127.0.0.1:${superFalso.address().port}`;
+  process.env.SUPER_CLAVE = CLAVE; superService.olvidar();
+  const delSuper = (await pedir(`/catalogo-referencia/codigo/${codigoPure}`, { token: dueno })).producto;
+  igual([delSuper?.nombre, delSuper?.fuente], ['Puré de tomate Marolio del súper 520 g', 'Supermercado'], 'si está en el súper gana el súper (aunque también esté en el catálogo)');
+  igual(delSuper.imagen, '/api/imagenes-productos/super/77.png', 'con la foto del súper copiada a este sistema');
+  const fotoSuper = await fetch(`${base}${delSuper.imagen}`);
+  igual([fotoSuper.status, fotoSuper.headers.get('content-type')], [200, 'image/png'], 'la foto se ve desde el propio sistema');
+  igual((await pedir(`/catalogo-referencia/codigo/${segundoCodigo}`, { token: dueno })).producto?.nombre, 'Aceite Natura girasol 900 ml', 'encuentra también por el segundo código de barras');
+  igual((await pedir(`/catalogo-referencia/codigo/${codigoFideo}`, { token: dueno })).producto?.fuente, 'Catálogo de productos', 'si no está en el súper, sigue con el catálogo');
+  const antes6 = pedidosSuper;
+  for (let i = 0; i < 5; i++) await pedir(`/catalogo-referencia/codigo/${codigoSuperSolo}`, { token: dueno });
+  igual(pedidosSuper, antes6, 'cinco escaneos no le vuelven a preguntar al súper (usa la lista en memoria)');
+  const pures = (await pedir('/catalogo-referencia?q=pure', { token: dueno })).productos;
+  igual([pures[0]?.fuente, pures.filter(p => p.codigo.replace(/^0+/, '') === codigoPure.replace(/^0+/, '')).length], ['Supermercado', 1], 'al escribir, primero lo del súper y sin repetir');
+  igual(/precio|costo/i.test(JSON.stringify(pures)), false, 'sin precios ni costos');
+  igual((await sugeridas()).some(x => x.clave === codigoSuperSolo), false, 'lo que está en el súper no se sugiere para el catálogo');
+
+  process.env.SUPER_CLAVE = 'x'.repeat(40); superService.olvidar();
+  igual((await pedir(`/catalogo-referencia/codigo/${codigoPure}`, { token: dueno })).producto?.fuente, 'Catálogo de productos', 'con otra clave el súper no contesta y sigue con el catálogo');
+  process.env.SUPER_CLAVE = CLAVE; superService.olvidar(); superCaido = true;
+  const conSuperCaido = await pedir(`/catalogo-referencia/codigo/${codigoPure}`, { token: dueno });
+  igual([conSuperCaido.status, conSuperCaido.producto?.fuente], [200, 'Catálogo de productos'], 'si el súper está caído, sigue funcionando con el catálogo');
+  delete process.env.SUPER_URL; delete process.env.SUPER_CLAVE; superService.olvidar();
+  await fs.promises.rm(superService.DIRECTORIO, { recursive: true, force: true });
+
   // Limpieza: las fotos de prueba y las filas creadas.
   const claves = [codigoPure, codigoFideo, codigoYerba].map(c => c.replace(/^0+/, ''));
   for (const f of await CatalogoReferencia.findAll({ where: { clave: claves } })) {
@@ -146,4 +189,4 @@ const subir = (token, buffer) => { const f = new FormData(); f.append('archivo',
   }
   await CatalogoReferencia.destroy({ where: { clave: claves } }); invalidar();
   console.log('\nOK catálogo de referencia');
-})().catch(e => { console.error('FALLÓ:', e.message); process.exitCode = 1; }).finally(async () => { servidor?.close(); fotos?.close(); await sequelize.close(); });
+})().catch(e => { console.error('FALLÓ:', e.message); process.exitCode = 1; }).finally(async () => { servidor?.close(); fotos?.close(); superFalso?.close(); await sequelize.close(); });

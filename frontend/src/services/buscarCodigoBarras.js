@@ -83,7 +83,7 @@ export async function buscarEnCatalogo(codigo) {
     const r = await apiFetch(`/catalogo-referencia/codigo/${encodeURIComponent(codigo)}`);
     const p = r?.producto;
     if (!p?.nombre) return null;
-    return { nombre: p.nombre.slice(0, 200), marca: (p.marca || '').slice(0, 100), imagen: p.imagen || null, categoria: p.categoria || '', contenido: p.contenido || '', fuente: 'Catálogo de productos' };
+    return { nombre: p.nombre.slice(0, 200), marca: (p.marca || '').slice(0, 100), imagen: p.imagen || null, categoria: p.categoria || '', contenido: p.contenido || '', fuente: p.fuente === 'Supermercado' ? 'Supermercado' : 'Catálogo de productos' };
   } catch { return null; }
 }
 

@@ -8,6 +8,7 @@ const XLSX = require('xlsx');
 const { Op } = require('sequelize');
 const { CatalogoReferencia, CatalogoDescarte, Producto, Auditoria } = require('../models');
 const { claveBusqueda, mejores, plegar } = require('./busquedaTexto');
+const superService = require('./superService');
 
 const DIRECTORIO = path.resolve(__dirname, '../../imagenes-productos/referencia');
 const PREFIJO = '/api/imagenes-productos/referencia/';
@@ -153,18 +154,23 @@ async function cargar() {
   memoria = { cuando: Date.now(), porClave: new Map(filas.map(f => [f.clave, f])), items: filas.map(f => ({ ...f, clave: claveBusqueda(f), id: f.clave })) };
   return memoria;
 }
-const publico = f => f ? { codigo: f.codigo, nombre: f.nombre, marca: f.marca, contenido: f.contenido, categoria: f.categoria, imagen: f.imagen || null } : null;
+const publico = f => f ? { codigo: f.codigo, nombre: f.nombre, marca: f.marca, contenido: f.contenido, categoria: f.categoria, imagen: f.imagen || null, fuente: 'Catálogo de productos' } : null;
 
+// Primero el supermercado (canal privado, superService) y después el catálogo de productos.
 async function porCodigo(codigo) {
   const c = claveDe(codigo);
   if (!c) return null;
-  return publico((await cargar()).porClave.get(c.clave));
+  const delSuper = await superService.porClave(c.clave).catch(() => null);
+  return delSuper || publico((await cargar()).porClave.get(c.clave));
 }
 async function buscar(q, limite = 8) {
   const t = texto(q, 100);
   if (t.length < 2) return [];
-  const { items, porClave } = await cargar();
-  return mejores(items, t, Math.min(20, Math.max(1, limite))).map(i => publico(porClave.get(i.id)));
+  const cuantos = Math.min(20, Math.max(1, limite));
+  const [delSuper, { items, porClave }] = await Promise.all([superService.buscar(t, cuantos).catch(() => []), cargar()]);
+  const vistos = new Set(delSuper.map(p => claveDe(p.codigo)?.clave));
+  const delCatalogo = mejores(items, t, cuantos).filter(i => !vistos.has(i.id)).map(i => publico(porClave.get(i.id)));
+  return [...delSuper, ...delCatalogo].slice(0, cuantos);
 }
 async function resumen() {
   const [total, conFoto, ultimo] = await Promise.all([
@@ -226,11 +232,11 @@ function agrupar(productos, filtro) {
 }
 
 async function sugerencias(limite = 100) {
-  const [{ porClave }, descartes, productos] = await Promise.all([
-    cargar(), CatalogoDescarte.findAll({ attributes: ['clave'], raw: true }), productosConCodigo()
+  const [{ porClave }, delSuper, descartes, productos] = await Promise.all([
+    cargar(), superService.claves().catch(() => new Map()), CatalogoDescarte.findAll({ attributes: ['clave'], raw: true }), productosConCodigo()
   ]);
   const descartados = new Set(descartes.map(d => d.clave));
-  const lista = agrupar(productos, clave => !porClave.has(clave) && !descartados.has(clave))
+  const lista = agrupar(productos, clave => !porClave.has(clave) && !delSuper.has(clave) && !descartados.has(clave))
     .sort((a, b) => b.negocios - a.negocios || (b.imagen ? 1 : 0) - (a.imagen ? 1 : 0) || b.ultimo - a.ultimo);
   return { total: lista.length, sugerencias: lista.slice(0, Math.min(300, Math.max(1, limite))).map(({ ultimo, ...s }) => s) };
 }

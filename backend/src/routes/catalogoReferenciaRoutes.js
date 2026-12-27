@@ -6,6 +6,10 @@ const router = express.Router();
 const autenticar = require('../middlewares/autenticar');
 const permitirRoles = require('../middlewares/permitirRoles');
 const servicio = require('../services/catalogoReferenciaService');
+const superService = require('../services/superService');
+
+// Al arrancar, trae la lista del súper (y copia sus fotos) para que el primer escaneo ya sea instantáneo.
+if (superService.activo()) setTimeout(() => superService.cargar().catch(() => {}), 3000).unref();
 
 const recibir = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024, files: 1 } }).single('archivo');
 const envolver = fn => async (req, res, next) => { try { await fn(req, res); } catch (e) { if (e.status) return res.status(e.status).json({ ok: false, mensaje: e.message }); next(e); } };
