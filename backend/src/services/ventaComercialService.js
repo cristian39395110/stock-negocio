@@ -3,20 +3,21 @@ const {Forrajeria,Producto,PresentacionProducto,Venta,DetalleVenta,Caja,Promocio
 const {aplicarCombos}=require('./combosService');
 const tienePrecioManual=row=>row.precioManual!==undefined&&row.precioManual!==null&&row.precioManual!=='';
 // Precio de una línea fijado a mano en la venta (no cambia el catálogo).
-// Solo dueño/superadmin; reemplaza la promoción de esa línea.
-function precioManual(row,usuario,price){
+// Dueño/superadmin, o el vendedor con la clave del dueño (autorizacionService); reemplaza la promoción de esa línea.
+function precioManual(row,usuario,price,autorizado){
   if(!tienePrecioManual(row))return price;
-  if(!['dueño','superadmin'].includes(usuario.rol))throw new Error('Solo el dueño puede modificar el precio de una venta.');
+  if(!['dueño','superadmin'].includes(usuario.rol)&&!autorizado)throw new Error('Solo el dueño puede modificar el precio de una venta. Pedile que escriba su clave.');
   const manual=D.money(row.precioManual);
   if(manual<=0n)throw new Error('El precio de la línea debe ser mayor que cero.');
   // Si el precio sube, se toma como precio de lista de la línea: el descuento nunca es negativo.
   const normal=manual>price.normal?manual:price.normal;
-  return {normal,total:manual,descuento:normal-manual,promocion:null,manual:true,lista:price.normal};
+  return {normal,total:manual,descuento:normal-manual,promocion:null,manual:true,lista:price.normal,autorizado};
 }
 const D=require('./cantidadesService'),inv=require('./inventarioService'),productoService=require('./productoComercialService');
 const {cotizar}=require('./promocionesService');
 const {centavos}=require('./cajaService');
 const fiados=require('./cuentaClienteService');
+const autorizaciones=require('./autorizacionService');
 function medioPago(value){value=({tarjeta:'debito',digital:'mercado_pago'}[value])||value||'efectivo';if(!['efectivo','transferencia','mercado_pago','debito','credito','mixto','fiado'].includes(value))throw new Error('Medio de pago inválido.');return value;}
 // Pago mixto: efectivo + transferencia, ambos mayores a cero y sumando exactamente el total.
 function pagosMixtos(pagos,total){
@@ -56,7 +57,8 @@ async function calcular(tenant,usuario,body,transaction,descontar=false){
     if(requerido>D.quantity(p.stock))throw new Error(`Stock insuficiente para ${p.nombre}.`);
     if(!descontar)reservado.set(p.id,requerido);
     if(p.controlEnvases&&pr.requiereCerrado){const es=await inv.envases(p,transaction);if(es.filter(e=>e.estado==='cerrado'&&D.quantity(e.capacidad)===D.quantity(pr.factor)).length<Number(q/1000n))throw new Error('No hay suficientes envases cerrados.');}
-    const price=precioManual(row,usuario,cotizar(pr,row.cantidad,p,medio,promos)),cost=D.totalCosto(p.costo,D.fixed(base));
+    const permiso=tienePrecioManual(row)&&usuario.rol==='vendedor'?autorizaciones.buscar(tenant,usuario,body.permisos,'precio_venta',{productoId:p.id,presentacionId:pr.id,cantidad:row.cantidad,precio:row.precioManual}):null;
+    const price=precioManual(row,usuario,cotizar(pr,row.cantidad,p,medio,promos),permiso),cost=D.totalCosto(p.costo,D.fixed(base));
     const movimiento=descontar?await inv.descontar(p,pr,row.cantidad,transaction):null;
     const costoPresentacion=D.round(D.cost(p.costo)*D.quantity(pr.factor),1000n);
     items.push({producto:p,presentacion:pr,cantidad:row.cantidad,cantidadBase:D.fixed(base),costoUnitario:D.fixed(costoPresentacion,4),totalCosto:cost,precio:price,movimiento});subtotal+=price.normal;total+=price.total;costo+=cost;
@@ -73,10 +75,12 @@ async function calcular(tenant,usuario,body,transaction,descontar=false){
     combosAplicados=aplicarCombos(items,combos,itemsPorCombo);
     if(combosAplicados.length){total=items.reduce((s,i)=>s+i.precio.total,0n);subtotal=items.reduce((s,i)=>s+i.precio.normal,0n);}
   }
-  const extra=D.money(body.descuento||0);if(extra&&usuario.rol==='vendedor')throw new Error('El vendedor solo puede aplicar promociones autorizadas.');if(extra>total)throw new Error('Descuento superior al total.');
+  const extra=D.money(body.descuento||0);
+  const permisoDescuento=extra&&usuario.rol==='vendedor'?autorizaciones.buscar(tenant,usuario,body.permisos,'descuento',{importe:D.fixed(extra,2)}):null;
+  if(extra&&usuario.rol==='vendedor'&&!permisoDescuento)throw new Error('El vendedor solo puede aplicar promociones autorizadas. Para un descuento, pedile al dueño que escriba su clave.');if(extra>total)throw new Error('Descuento superior al total.');
   let allocated=0n;
   for(let i=0;i<items.length;i++){const item=items[i],share=i===items.length-1?extra-allocated:total?extra*item.precio.total/total:0n;allocated+=share;item.neto=item.precio.total-share;item.descuento=item.precio.descuento+share;}
-  return {items,subtotal,total:total-extra,costo,descuento:subtotal-total+extra,medio,combos:combosAplicados};
+  return {items,subtotal,total:total-extra,costo,descuento:subtotal-total+extra,medio,combos:combosAplicados,extra,permisoDescuento};
 }
 async function crear(tenant,usuario,body){return db.transaction(async transaction=>{
   await Forrajeria.findByPk(tenant,{transaction,lock:transaction.LOCK.UPDATE});
@@ -118,9 +122,9 @@ async function crear(tenant,usuario,body){return db.transaction(async transactio
   const venta=await Venta.create({forrajeriaId:tenant,usuarioId:usuario.id,cajaId:caja?.id||null,numeroVenta:`VTA-${tenant}-${require('crypto').randomUUID()}`,subtotal:D.fixed(r.subtotal,2),descuento:D.fixed(r.descuento,2),total:D.fixed(r.total,2),totalCosto:D.fixed(r.costo,2),ganancia:D.fixed(r.total-r.costo,2),medioPago:r.medio,...(mixto?{montoEfectivo:D.fixed(mixto.efectivo,2),montoTransferencia:D.fixed(mixto.transferencia,2)}:{}),...(fiado?{clienteCuentaId:fiado.cliente.id}:{}),estado:'confirmada',observaciones,offlineUuid:body.offlineUuid||null},{transaction});
   if(notaFiado)await fiados.anotarExcepcion(tenant,usuario,fiado.cliente,venta.id,notaFiado,transaction);
   for(const item of r.items){
-    const detalle=await DetalleVenta.create({forrajeriaId:tenant,ventaId:venta.id,productoId:item.producto.id,presentacionId:item.presentacion.id,nombrePresentacion:item.presentacion.nombre,factorConversion:item.presentacion.factor,cantidadBase:item.cantidadBase,codigoProducto:item.producto.codigo,nombreProducto:item.producto.nombre,unidadVenta:item.producto.unidadBase||item.producto.unidadVenta,cantidad:item.cantidad,costoUnitario:item.costoUnitario,precioUnitario:item.presentacion.precioVenta,totalCosto:D.fixed(item.totalCosto,2),totalVenta:D.fixed(item.neto,2),ganancia:D.fixed(item.neto-item.totalCosto,2),descuentoAplicado:D.fixed(item.descuento,2),promocionAplicada:!!item.precio.promocion,promocionId:item.precio.promocion?.id||null,descripcionPromocion:item.precio.promocion?.nombre||(item.precio.manual?`Precio modificado manualmente (lista ${D.fixed(item.precio.lista,2)})`:null)},{transaction});
+    const detalle=await DetalleVenta.create({forrajeriaId:tenant,ventaId:venta.id,productoId:item.producto.id,presentacionId:item.presentacion.id,nombrePresentacion:item.presentacion.nombre,factorConversion:item.presentacion.factor,cantidadBase:item.cantidadBase,codigoProducto:item.producto.codigo,nombreProducto:item.producto.nombre,unidadVenta:item.producto.unidadBase||item.producto.unidadVenta,cantidad:item.cantidad,costoUnitario:item.costoUnitario,precioUnitario:item.presentacion.precioVenta,totalCosto:D.fixed(item.totalCosto,2),totalVenta:D.fixed(item.neto,2),ganancia:D.fixed(item.neto-item.totalCosto,2),descuentoAplicado:D.fixed(item.descuento,2),promocionAplicada:!!item.precio.promocion,promocionId:item.precio.promocion?.id||null,descripcionPromocion:item.precio.promocion?.nombre||(item.precio.manual?`Precio modificado manualmente (lista ${D.fixed(item.precio.lista,2)})${item.precio.autorizado?` · autorizó ${item.precio.autorizado.nombre}`:''}`:null)},{transaction});
     if(fiado)await fiados.registrarItemVenta(tenant,fiado.cliente.id,venta,detalle,item,transaction);
-    if(item.precio.manual)await Auditoria.create({forrajeriaId:tenant,usuarioId:usuario.id,accion:'precio_manual_venta',modulo:'ventas',detalles:JSON.stringify({ventaId:venta.id,productoId:item.producto.id,presentacionId:item.presentacion.id,cantidad:item.cantidad,precioLista:D.fixed(item.precio.lista,2),precioCobrado:D.fixed(item.precio.total,2)})},{transaction});
+    if(item.precio.manual)await Auditoria.create({forrajeriaId:tenant,usuarioId:usuario.id,accion:'precio_manual_venta',modulo:'ventas',detalles:JSON.stringify({ventaId:venta.id,productoId:item.producto.id,presentacionId:item.presentacion.id,cantidad:item.cantidad,precioLista:D.fixed(item.precio.lista,2),precioCobrado:D.fixed(item.precio.total,2),...autorizaciones.registro(usuario,item.precio.autorizado)})},{transaction});
     await inv.movimiento(item.producto,usuario.id,{tipo:'venta',cantidad:item.cantidadBase,stockAnterior:item.movimiento.stockAnterior,stockNuevo:item.movimiento.stockNuevo,presentacionId:item.presentacion.id,envasesDetalle:item.movimiento.envasesDetalle,motivo:`Venta ${venta.numeroVenta}`,referenciaId:venta.id},transaction);
   }
   if(caja){
@@ -130,6 +134,8 @@ async function crear(tenant,usuario,body){return db.transaction(async transactio
     if(p.digital)caja.totalVentasDigital=D.fixed(D.money(caja.totalVentasDigital)+p.digital,2);
     await caja.save({transaction});
   }
+  if(r.permisoDescuento)await Auditoria.create({forrajeriaId:tenant,usuarioId:usuario.id,accion:'descuento_autorizado',modulo:'ventas',detalles:JSON.stringify({ventaId:venta.id,importe:D.fixed(r.extra,2),total:venta.total,...autorizaciones.registro(usuario,r.permisoDescuento)})},{transaction});
+  autorizaciones.gastar([r.permisoDescuento,...r.items.map(i=>i.precio.autorizado)]);
   return venta;
 });}
 async function simular(tenant,usuario,body){return db.transaction(async transaction=>{await Forrajeria.findByPk(tenant,{transaction,lock:transaction.LOCK.UPDATE});const r=await calcular(tenant,usuario,body,transaction);return {subtotal:D.fixed(r.subtotal,2),total:D.fixed(r.total,2),descuento:D.fixed(r.descuento,2),detalles:r.items.map(i=>({productoId:i.producto.id,presentacionId:i.presentacion.id,cantidad:i.cantidad,cantidadBase:i.cantidadBase,precioUnitario:i.presentacion.precioVenta,total:D.fixed(i.neto,2),promocion:i.precio.promocion?.nombre||null,precioManual:!!i.precio.manual,totalLista:D.fixed(i.precio.manual?i.precio.lista:i.precio.normal,2),combos:i.precio.combos||[]})),combos:r.combos.map(c=>({id:c.promocion.id,nombre:c.promocion.nombre,veces:c.veces,ahorro:D.fixed(c.ahorro,2)}))};});}
@@ -138,6 +144,9 @@ async function anular(tenant,usuario,id,body){return db.transaction(async transa
   const v=await Venta.findOne({where:{id,forrajeriaId:tenant},include:[{model:DetalleVenta,as:'detalles'}],transaction,lock:transaction.LOCK.UPDATE});if(!v||v.estado==='anulada')throw new Error('Venta inexistente o ya anulada.');
   // El vendedor solo anula sus propias ventas; el dueño, cualquiera del negocio.
   if(!['dueño','superadmin'].includes(usuario.rol)&&Number(v.usuarioId)!==Number(usuario.id))throw new Error('Solo podés anular tus propias ventas.');
+  // Aunque la venta sea suya, el vendedor necesita la clave del dueño.
+  const permiso=usuario.rol==='vendedor'?autorizaciones.buscar(tenant,usuario,body.permisos,'anular_venta',{ventaId:v.id}):null;
+  if(usuario.rol==='vendedor'&&!permiso)throw Object.assign(new Error('Para anular una venta hace falta la clave del dueño.'),{status:403,codigo:'FALTA_AUTORIZACION'});
   if(v.cajaId){const caja=await Caja.findOne({where:{id:v.cajaId,forrajeriaId:tenant},transaction,lock:transaction.LOCK.UPDATE});if(!caja || caja.estado!=='abierta')throw new Error('La venta pertenece a una caja cerrada. No se puede modificar una rendición ya cerrada.');}
   // Venta fiada: se saca de la cuenta del cliente (si todavía no pagó nada de ella).
   if(v.medioPago==='fiado')await fiados.anularVenta(tenant,v.id,transaction);
@@ -148,9 +157,10 @@ async function anular(tenant,usuario,id,body){return db.transaction(async transa
     await inv.movimiento(p,usuario.id,{...mov,tipo:'anulacion_venta',presentacionId:d.presentacionId,motivo:body.motivo||'Anulación',referenciaId:v.id},transaction);
   }
   if(v.cajaId){const c=await Caja.findOne({where:{id:v.cajaId,forrajeriaId:tenant,estado:'abierta'},transaction,lock:transaction.LOCK.UPDATE});if(c){const p=partes(v);if(p.efectivo){c.totalVentasEfectivo=D.fixed(D.money(c.totalVentasEfectivo)-p.efectivo,2);c.saldoFinalEsperado=D.fixed(centavos(c.saldoFinalEsperado)-p.efectivo,2);}if(p.digital)c.totalVentasDigital=D.fixed(D.money(c.totalVentasDigital)-p.digital,2);await c.save({transaction});}}
-  await v.update({estado:'anulada',anuladaPorUsuarioId:usuario.id,fechaAnulacion:new Date(),observaciones:`${v.observaciones||''} [Anulada: ${body.motivo||'Sin motivo'}]`},{transaction});
+  await v.update({estado:'anulada',anuladaPorUsuarioId:usuario.id,fechaAnulacion:new Date(),observaciones:`${v.observaciones||''} [Anulada: ${body.motivo||'Sin motivo'}${permiso?` · autorizó ${permiso.nombre}`:''}]`},{transaction});
   // Registro para el dueño: quién anuló, qué venta y por qué.
-  await Auditoria.create({forrajeriaId:tenant,usuarioId:usuario.id,accion:'anular_venta',modulo:'ventas',detalles:JSON.stringify({ventaId:v.id,numeroVenta:v.numeroVenta,vendedorId:v.usuarioId,total:v.total,motivo:String(body.motivo||'Sin motivo').trim()})},{transaction});
+  await Auditoria.create({forrajeriaId:tenant,usuarioId:usuario.id,accion:'anular_venta',modulo:'ventas',detalles:JSON.stringify({ventaId:v.id,numeroVenta:v.numeroVenta,vendedorId:v.usuarioId,total:v.total,motivo:String(body.motivo||'Sin motivo').trim(),...autorizaciones.registro(usuario,permiso)})},{transaction});
+  autorizaciones.gastar([permiso]);
   return v;
 });}
 module.exports={crear,simular,anular};

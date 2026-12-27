@@ -51,7 +51,7 @@ const app=require('../../backend/src/app');
         await page.screenshot({path:path.join(shots,`precios-${nombre}.png`),fullPage:true});
         await aplicarBtn.click();
         await expect(page.getByRole('dialog',{name:'Confirmar precios'})).toContainText('2');
-        await page.getByRole('button',{name:'Sí, actualizar precios'}).click();
+        await page.getByRole('button',{name:/^Aplicar a \d+ productos?$/}).click();
         await expect(page.getByRole('status')).toContainText('Precios actualizados');
         if(await precio(alimento,'Bolsa 15 kg')!=='14000.00'||await precio(alimento,'1 kilo')!=='940.00')throw new Error('Agrocan no quedó con los precios esperados.');
         if(await precio(arroz,'Pack x12')!=='13000.00')throw new Error('Se modificó un producto no seleccionado.');
@@ -64,7 +64,7 @@ const app=require('../../backend/src/app');
         const desborde=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
         if(desborde>1){const quienes=await page.evaluate(()=>[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>window.innerWidth+1).slice(0,8).map(e=>`${e.tagName.toLowerCase()}.${[...e.classList].join('.')} → ${Math.round(e.getBoundingClientRect().right)}`));throw new Error(`Actualizar precios se desborda ${desborde}px en celular: ${quienes.join(' | ')}`);}
         await page.screenshot({path:path.join(shots,`precios-${nombre}.png`),fullPage:true});
-        await aplicarBtn.click();await page.getByRole('button',{name:'Sí, actualizar precios'}).click();
+        await aplicarBtn.click();await page.getByRole('button',{name:/^Aplicar a \d+ productos?$/}).click();
         await expect(page.getByRole('status')).toContainText('Precios actualizados');
         if(await precio(arroz,'Pack x12')!=='14300.00'||await precio(arroz,'Unidad')!=='1320.00'||await precio(alimento,'Bolsa 15 kg')!=='15400.00')throw new Error('Toda la línea no subió 10 %.');
         if(await precio(ajeno,'1 litro')!=='900.00')throw new Error('Se modificó un producto de otro proveedor.');
@@ -128,7 +128,7 @@ const app=require('../../backend/src/app');
       if(nombre==='compu'){
         await page.keyboard.press('Escape');
         await expect(modalPrecio).toBeHidden();
-        await filaArroz.getByRole('button',{name:'Ingreso / ajuste'}).click();
+        await filaArroz.getByRole('button',{name:'Sumar o corregir stock'}).click();
         const modalStock=page.getByRole('dialog',{name:`Ingreso o ajuste de Arroz ${id}`});
         await expect(modalStock).toBeVisible();
         await modalStock.getByRole('button',{name:'Cerrar'}).click();
@@ -148,7 +148,7 @@ const app=require('../../backend/src/app');
         await expect(filaArroz).toContainText('$ 15.730,00');
 
         // Ingreso de 5 unidades desde la fila: stock 10 → 15.
-        await filaArroz.getByRole('button',{name:'Ingreso / ajuste'}).click();
+        await filaArroz.getByRole('button',{name:'Sumar o corregir stock'}).click();
         const modalStock=page.getByRole('dialog',{name:`Ingreso o ajuste de Arroz ${id}`});
         await modalStock.getByLabel('Cantidad',{exact:true}).fill('5');
         await modalStock.getByLabel('Motivo',{exact:true}).fill('Prueba desde la lista');

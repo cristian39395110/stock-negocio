@@ -41,6 +41,12 @@ const Usuario = sequelize.define(
       allowNull: false,
       defaultValue: true
     },
+    // Pantallas con letra grande y pasos simples. Lo elige cada usuario o el dueño desde Equipo. Migración aplicarModoFacil.js.
+    modoFacil: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false
+    },
     ultimoAcceso: {
       type: DataTypes.DATE,
       allowNull: true

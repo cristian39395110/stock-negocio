@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Box, CheckCircle2, Droplet, Package, Ruler, Scale, Sparkles, X, Zap } from 'lucide-react';
+import { AlertTriangle, Box, ScanLine, CheckCircle2, Droplet, Package, Ruler, Scale, Sparkles, X, Zap } from 'lucide-react';
 import { money } from './ComercioUI';
 import { useAuth } from '../context/AuthContext';
 import { configRubro } from '../services/rubros';
@@ -9,6 +9,9 @@ import {
 } from '../services/plantillasProducto';
 import { useLectorCodigo } from '../services/lectorCodigo';
 import FotoProducto from './FotoProducto';
+import FotoFacil from './facil/FotoFacil';
+import CamaraEscaner from './CamaraEscaner';
+import { pesos } from '../services/mensajesFaciles';
 import SugerenciasCatalogo from './SugerenciasCatalogo';
 import { buscarDatosCodigo, codigoBuscable } from '../services/buscarCodigoBarras';
 import '../styles/altaProducto.css';
@@ -44,6 +47,8 @@ const fmt = n => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 3 })
 /**
  * Alta rápida en una pantalla.
  * modo "catalogo": crea el producto con su stock inicial (onGuardar recibe el cuerpo para POST /productos).
+ * facil: a la vista solo nombre o código, foto, costo, precio y cuántos hay; el resto, en "Más opciones" con lo detectado.
+ * paraIngreso: el producto se crea sin stock, porque la cantidad se cuenta después en "Llegó mercadería".
  * modo "remito": arma el producto nuevo de un renglón; el stock ingresa al confirmar el remito.
  */
 export default function AltaRapidaProducto({
@@ -54,7 +59,9 @@ export default function AltaRapidaProducto({
   onGuardar,
   onCancelar,
   onAvanzado,
-  disabled = false
+  disabled = false,
+  facil = false,
+  paraIngreso = false
 }) {
   // El rubro del negocio ordena los tipos y sugiere categorías.
   const rubroId = useAuth()?.usuario?.forrajeria?.rubro || 'forrajeria';
@@ -221,7 +228,7 @@ export default function AltaRapidaProducto({
   function elegirDelCatalogo(p) {
     clearTimeout(temporizador.current);
     if (p.codigo) { cambiar(setCodigo)(p.codigo); ultimaBusqueda.current = p.codigo; }
-    aplicarDatos({ ...p, fuente: 'Catálogo de productos' }, true);
+    aplicarDatos({ ...p, fuente: p.fuente === 'Supermercado' ? 'Supermercado' : 'Catálogo de productos' }, true);
   }
 
   useLectorCodigo(valor => {
@@ -232,6 +239,9 @@ export default function AltaRapidaProducto({
 
   const temporizador = useRef(null);
   useEffect(() => () => clearTimeout(temporizador.current), []);
+  // Viene de escanear un código que no estaba cargado: se buscan sus datos apenas se abre.
+  useEffect(() => { if (modo === 'catalogo' && inicial.codigo) buscarDatos(inicial.codigo); }, []);
+  const [camara, setCamara] = useState(false);
 
   function escribirCodigo(valor) {
     const c = valor.trim();
@@ -257,9 +267,14 @@ export default function AltaRapidaProducto({
   const stock = stockInicial(form);
   const cantidadRemito = num(inicial.cantidad);
 
+  // En el modo fácil no hay casilla de revisión: se guarda con lo que está a la vista.
+  const listo = facil || revisado;
+  // Con envase (bolsa, pack…) el costo es del envase: el precio que se pide es el de ese mismo envase.
+  const principal = calculadas.find(p => p.clave === 'envase') || calculadas.find(p => p.esBase);
+
   async function guardar(e) {
     e.preventDefault();
-    if (errores.length || !revisado || guardando || disabled) return;
+    if (errores.length || !listo || guardando || disabled) return;
     setGuardando(true);
     setErrorServidor('');
     try {
@@ -273,36 +288,8 @@ export default function AltaRapidaProducto({
     }
   }
 
-  return (
-    <form className="ap" onSubmit={guardar} aria-label="Alta rápida de producto">
-      <header className="ap-cabecera">
-        <h3><Zap size={18} /> {modo === 'remito' ? 'Producto nuevo · Carga rápida' : 'Alta rápida de producto'}</h3>
-        <button type="button" className="ap-cerrar" onClick={onCancelar} aria-label="Cerrar"><X size={18} /> Cerrar</button>
-      </header>
-
-      <div className="ap-fila">
-        <label className="ap-campo ap-ancho">
-          Nombre del producto
-          <input aria-label="Nombre del producto" maxLength={200} value={nombre} onChange={e => cambiarNombre(e.target.value)} placeholder={rubro.ejemploNombre} autoComplete="off" />
-          {modo === 'catalogo' && <SugerenciasCatalogo texto={nombre} activo={!codigo.trim()} onElegir={elegirDelCatalogo} />}
-        </label>
-        {modo === 'catalogo' && (
-          <label className="ap-campo">
-            Código de barras (opcional) · escaneá o escribilo
-            <input
-              aria-label="Código de barras"
-              inputMode="numeric"
-              maxLength={100}
-              value={codigo}
-              onChange={e => escribirCodigo(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(temporizador.current); buscarDatos(e.currentTarget.value); } }}
-              onBlur={e => { clearTimeout(temporizador.current); buscarDatos(e.target.value); }}
-            />
-          </label>
-        )}
-      </div>
-      {sugerencia && (
-        <p className="ap-detectado" role="status" aria-live="polite">
+  const avisoDatos = sugerencia && (
+    <p className="ap-detectado" role="status" aria-live="polite">
           <Sparkles size={14} />
           {sugerencia.estado === 'buscando' && 'Buscando datos del código…'}
           {sugerencia.estado === 'sin-datos' && 'No encontramos este código en el catálogo ni en internet. Completá el nombre a mano.'}
@@ -312,12 +299,9 @@ export default function AltaRapidaProducto({
           {sugerencia.estado === 'sugerido' && !sugerencia.completados.includes('nombre') && nombre !== sugerencia.datos.nombre && (
             <button type="button" className="ap-link" onClick={() => cambiarNombre(sugerencia.datos.nombre)}>usar nombre sugerido</button>
           )}
-        </p>
-      )}
-      {modo === 'catalogo' && (
-        <FotoProducto compacto sugerida={fotoSugerida} valor={foto} onCambiar={setFoto} codigo={codigo} rubro={rubroId} />
-      )}
-
+    </p>
+  );
+  const elegirTipo = <>
       <div className="ap-tipos" role="group" aria-label="Tipo de producto">
         {tipos.map(t => {
           const Icono = ICONOS[t.id];
@@ -339,8 +323,8 @@ export default function AltaRapidaProducto({
       {!tipoElegido && nombre && (
         <p className="ap-detectado"><Sparkles size={14} /> Tipo detectado por el nombre. Cambialo si no corresponde.</p>
       )}
-
-      <div className="ap-fila">
+  </>;
+  const campoEnvase = <>
         {ENVASES[tipo] && (
           <label className="ap-campo">
             Viene en
@@ -355,16 +339,8 @@ export default function AltaRapidaProducto({
             <input aria-label="Contenido por envase" inputMode="decimal" value={contenido} onChange={e => cambiarContenido(e.target.value)} />
           </label>
         )}
-        <label className="ap-campo">
-          {tipo === 'unidad' ? 'Costo por unidad ($)' : `Costo de cada ${envaseTexto} ($)`}
-          <input aria-label="Costo del envase" inputMode="decimal" value={costoEnvase} onChange={e => cambiar(setCostoEnvase)(e.target.value)} />
-        </label>
-        {modo === 'catalogo' && (
-          <>
-            <label className="ap-campo">
-              {tipo === 'unidad' ? 'Unidades que tenés' : `${envaseTexto[0].toUpperCase()}${envaseTexto.slice(1)}s ${['bolsa', 'caja', 'bobina'].includes(envaseTexto) ? 'cerradas' : 'cerrados'} que tenés`}
-              <input aria-label="Envases que tenés" inputMode="numeric" value={envases} placeholder="0" onChange={e => cambiar(setEnvases)(e.target.value)} />
-            </label>
+  </>;
+  const campoAbierto = <>
             {tipo !== 'unidad' && (
               <label className="ap-campo">
                 {tipo === 'pack' ? 'Unidades sueltas' : `Abierto (${unidad.corta})`}
@@ -375,10 +351,8 @@ export default function AltaRapidaProducto({
               Avisar con menos de ({unidad.corta})
               <input aria-label="Stock mínimo" inputMode="decimal" value={stockMinimo} placeholder="0" onChange={e => cambiar(setStockMinimo)(e.target.value)} />
             </label>
-          </>
-        )}
-      </div>
-
+  </>;
+  const venta = (
       <section className="ap-venta">
         <div className="ap-venta-titulo">
           <h4>¿Cómo lo vendés?</h4>
@@ -469,8 +443,8 @@ export default function AltaRapidaProducto({
           </div>
         )}
       </section>
-
-      {modo === 'catalogo' && (
+  );
+  const datosExtra = (
         <details className="ap-mas">
           <summary>Más datos (opcional): marca, categoría y proveedor</summary>
           <div className="ap-fila">
@@ -488,7 +462,118 @@ export default function AltaRapidaProducto({
             </label>
           </div>
         </details>
+  );
+  const duplicado = duplicados.porNombre.length > 0 && !duplicados.porCodigo.length && (
+        <label className="ap-duplicado">
+          <AlertTriangle size={16} />
+          <span>Ya existe "{duplicados.porNombre[0].nombre}". Si es el mismo producto, no lo crees de nuevo.</span>
+          <input type="checkbox" aria-label="Es otro producto, crearlo igual" checked={confirmarDuplicado} onChange={e => cambiar(setConfirmarDuplicado)(e.target.checked)} />
+          Es otro producto
+        </label>
+  );
+  const camaraCodigo = camara && <CamaraEscaner onCodigo={c => { setCamara(false); cambiar(setCodigo)(c); buscarDatos(c); }} onCerrar={() => setCamara(false)} />;
+
+  if (facil) {
+    return (
+      <form className="ap mf-alta" onSubmit={guardar} aria-label="Alta rápida de producto">
+        <h2>Producto nuevo</h2>
+        <button type="button" className="mf-btn" onClick={() => setCamara(c => !c)}><ScanLine size={26} aria-hidden="true" /> {camara ? 'Cerrar la cámara' : 'Escanear el código'}</button>
+        {camaraCodigo}
+        {codigo && <p>Código: <strong>{codigo}</strong></p>}
+        <div className="mf-campo">
+          <label htmlFor="mf-alta-nombre">Nombre del producto</label>
+          <input id="mf-alta-nombre" maxLength={200} value={nombre} onChange={e => cambiarNombre(e.target.value)} autoComplete="off" />
+          <SugerenciasCatalogo texto={nombre} activo={!codigo.trim()} onElegir={elegirDelCatalogo} />
+        </div>
+        {avisoDatos}
+        <FotoFacil sugerida={fotoSugerida} valor={foto} onCambiar={setFoto} disabled={guardando} />
+        <label className="mf-campo">{tipo === 'unidad' ? 'Costo (lo que pagás vos)' : `Costo de cada ${envaseTexto} (lo que pagás vos)`}
+          <input aria-label="Costo" inputMode="decimal" value={costoEnvase} onChange={e => cambiar(setCostoEnvase)(e.target.value)} />
+        </label>
+        <label className="mf-campo">{tipo === 'unidad' ? 'Precio de venta' : `Precio de venta de cada ${envaseTexto}`}
+          <input aria-label="Precio de venta" inputMode="decimal" value={principal.precioManual !== undefined && principal.precioManual !== '' ? principal.precioManual : String(principal.sugerido ?? '').replace(/\.00$/, '')} onChange={e => precioManual(principal.clave, e.target.value)} />
+        </label>
+        {!principal.precioManual && principal.sugerido && <p>Te sugiero {pesos(principal.sugerido)}, con tu ganancia habitual. Si querés, cambialo.</p>}
+        {calculadas.length > 1 && num(costoEnvase) > 0 && <p>También se vende: {calculadas.filter(p => p.activa && p !== principal).map(p => `${p.nombre} a ${p.precioFinal ? pesos(p.precioFinal) : '—'}`).join(' · ')}. Lo cambiás en “Más opciones”.</p>}
+        {!paraIngreso && (
+          <label className="mf-campo">{tipo === 'unidad' ? 'Cuántos tenés' : `Cuántos tenés (cada uno es 1 ${envaseTexto})`}
+            <input aria-label="Cuántos tenés" inputMode="numeric" value={envases} placeholder="0" onChange={e => cambiar(setEnvases)(e.target.value)} />
+          </label>
+        )}
+        <details className="ap-mas">
+          <summary>Más opciones</summary>
+          {elegirTipo}
+          <div className="ap-fila">{campoEnvase}{!paraIngreso && campoAbierto}</div>
+          {venta}
+          <label className="ap-campo">Código de barras<input inputMode="numeric" maxLength={100} value={codigo} onChange={e => escribirCodigo(e.target.value)} /></label>
+          {datosExtra}
+        </details>
+        {duplicado}
+        {errores.length > 0 && nombre && costoEnvase && <ul className="ap-errores" role="alert">{errores.map(e => <li key={e}>{e}</li>)}</ul>}
+        {errorServidor && <p className="error" role="alert">{errorServidor}</p>}
+        <div className="mf-botones">
+          <button type="submit" className="mf-btn mf-btn-principal" disabled={disabled || guardando || errores.length > 0}><CheckCircle2 size={26} aria-hidden="true" /> {guardando ? 'Guardando…' : paraIngreso ? 'Guardar y seguir contando' : 'Guardar producto'}</button>
+          <button type="button" className="mf-btn" onClick={onCancelar}><X size={26} aria-hidden="true" /> Cancelar</button>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <form className="ap" onSubmit={guardar} aria-label="Alta rápida de producto">
+      <header className="ap-cabecera">
+        <h3><Zap size={18} /> {modo === 'remito' ? 'Producto nuevo · Carga rápida' : 'Alta rápida de producto'}</h3>
+        <button type="button" className="ap-cerrar" onClick={onCancelar} aria-label="Cerrar"><X size={18} /> Cerrar</button>
+      </header>
+
+      <div className="ap-fila">
+        <label className="ap-campo ap-ancho">
+          Nombre del producto
+          <input aria-label="Nombre del producto" maxLength={200} value={nombre} onChange={e => cambiarNombre(e.target.value)} placeholder={rubro.ejemploNombre} autoComplete="off" />
+          {modo === 'catalogo' && <SugerenciasCatalogo texto={nombre} activo={!codigo.trim()} onElegir={elegirDelCatalogo} />}
+        </label>
+        {modo === 'catalogo' && (
+          <label className="ap-campo">
+            Código de barras (opcional) · escaneá o escribilo
+            <input
+              aria-label="Código de barras"
+              inputMode="numeric"
+              maxLength={100}
+              value={codigo}
+              onChange={e => escribirCodigo(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(temporizador.current); buscarDatos(e.currentTarget.value); } }}
+              onBlur={e => { clearTimeout(temporizador.current); buscarDatos(e.target.value); }}
+            />
+          </label>
+        )}
+      </div>
+      {avisoDatos}
+      {modo === 'catalogo' && (
+        <FotoProducto compacto sugerida={fotoSugerida} valor={foto} onCambiar={setFoto} codigo={codigo} rubro={rubroId} />
       )}
+
+      {elegirTipo}
+
+      <div className="ap-fila">
+        {campoEnvase}
+        <label className="ap-campo">
+          {tipo === 'unidad' ? 'Costo por unidad ($)' : `Costo de cada ${envaseTexto} ($)`}
+          <input aria-label="Costo del envase" inputMode="decimal" value={costoEnvase} onChange={e => cambiar(setCostoEnvase)(e.target.value)} />
+        </label>
+        {modo === 'catalogo' && !paraIngreso && (
+          <>
+            <label className="ap-campo">
+              {tipo === 'unidad' ? 'Unidades que tenés' : `${envaseTexto[0].toUpperCase()}${envaseTexto.slice(1)}s ${['bolsa', 'caja', 'bobina'].includes(envaseTexto) ? 'cerradas' : 'cerrados'} que tenés`}
+              <input aria-label="Envases que tenés" inputMode="numeric" value={envases} placeholder="0" onChange={e => cambiar(setEnvases)(e.target.value)} />
+            </label>
+            {campoAbierto}
+          </>
+        )}
+      </div>
+
+      {venta}
+
+      {modo === 'catalogo' && datosExtra}
 
       <div className="ap-resumen" aria-live="polite">
         <strong><CheckCircle2 size={16} /> Resumen</strong>
@@ -511,14 +596,7 @@ export default function AltaRapidaProducto({
         </span>
       </div>
 
-      {duplicados.porNombre.length > 0 && !duplicados.porCodigo.length && (
-        <label className="ap-duplicado">
-          <AlertTriangle size={16} />
-          <span>Ya existe "{duplicados.porNombre[0].nombre}". Si es el mismo producto, no lo crees de nuevo.</span>
-          <input type="checkbox" aria-label="Es otro producto, crearlo igual" checked={confirmarDuplicado} onChange={e => cambiar(setConfirmarDuplicado)(e.target.checked)} />
-          Es otro producto
-        </label>
-      )}
+      {duplicado}
 
       {errores.length > 0 && (nombre || costoEnvase) && (
         <ul className="ap-errores" role="alert">
@@ -541,7 +619,7 @@ export default function AltaRapidaProducto({
       <footer className="ap-acciones">
         {onAvanzado && <button type="button" className="btn btn-secondary" onClick={() => onAvanzado({ nombre: nombre.trim() })}>Más opciones (formulario completo)</button>}
         <button type="button" className="btn btn-secondary" onClick={onCancelar}>Cancelar</button>
-        <button type="submit" className="ap-guardar" disabled={disabled || guardando || errores.length > 0 || !revisado}>
+        <button type="submit" className="ap-guardar" disabled={disabled || guardando || errores.length > 0 || !listo}>
           {guardando ? 'Guardando…' : modo === 'remito' ? 'Aceptar producto nuevo' : 'Guardar producto'}
         </button>
       </footer>

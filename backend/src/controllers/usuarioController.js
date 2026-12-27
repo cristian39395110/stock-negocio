@@ -5,7 +5,7 @@ const listarUsuarios = async (req, res) => {
   try {
     const usuarios = await Usuario.findAll({
       where: { forrajeriaId: req.forrajeriaId },
-      attributes: ["id", "nombre", "usuario", "email", "rol", "activo", "ultimoAcceso", "createdAt"]
+      attributes: ["id", "nombre", "usuario", "email", "rol", "activo", "modoFacil", "ultimoAcceso", "createdAt"]
     });
 
     return res.json({
@@ -46,6 +46,7 @@ const crearVendedor = async (req, res) => {
       email: email ? String(email).trim() : null,
       passwordHash,
       rol: "vendedor",
+      modoFacil: req.body.modoFacil === true || req.body.modoFacil === "on",
       activo: true
     });
 
@@ -94,7 +95,25 @@ const cambiarEstadoUsuario = async (req, res) => {
   }
 };
 
+// Modo fácil: cada uno puede cambiar el suyo; el dueño, el de cualquiera de su equipo.
+const guardarModoFacil = async (req, res, where) => {
+  try {
+    if (typeof req.body.modoFacil !== "boolean") return res.status(400).json({ ok: false, mensaje: "Indicá si querés el modo fácil." });
+    const user = await Usuario.findOne({ where });
+    if (!user) return res.status(404).json({ ok: false, mensaje: "Usuario no encontrado." });
+    await user.update({ modoFacil: req.body.modoFacil });
+    return res.json({ ok: true, mensaje: `Modo fácil ${user.modoFacil ? "activado" : "desactivado"} para ${user.nombre}.`, usuario: { id: user.id, modoFacil: user.modoFacil } });
+  } catch (error) {
+    console.error("Error al cambiar el modo fácil:", error);
+    return res.status(500).json({ ok: false, mensaje: "No se pudo cambiar el modo fácil." });
+  }
+};
+const cambiarMiModoFacil = (req, res) => guardarModoFacil(req, res, { id: req.usuario.id });
+const cambiarModoFacil = (req, res) => guardarModoFacil(req, res, { id: req.params.id, forrajeriaId: req.forrajeriaId });
+
 module.exports = {
+  cambiarMiModoFacil,
+  cambiarModoFacil,
   listarUsuarios,
   crearVendedor,
   cambiarEstadoUsuario

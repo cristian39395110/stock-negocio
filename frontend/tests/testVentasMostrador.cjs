@@ -203,7 +203,7 @@ async function mirarFoto(loc) {
     // Otro equipo vende mientras tanto: el renglón se marca al volver a cotizar.
     await page.getByRole('button', { name: 'Usar 4 kg' }).click(); await expect(confirmar).toBeEnabled();
     await M.Producto.update({ stock: '5' }, { where: { id: chico.id } });
-    await page.getByLabel('Descuento adicional autorizado').fill('1');
+    await page.getByLabel('Descuento').fill('1');
     await expect(linea(chico)).toContainText(`Hay 5, pediste ${antes}`);
     await M.Producto.update({ stock: String(antes) }, { where: { id: chico.id } });
     await page.reload();

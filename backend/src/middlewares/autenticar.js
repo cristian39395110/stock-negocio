@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const { Usuario } = require("../models");
+const { protegerRespuesta } = require("../services/costosVendedorService");
 
 const autenticar = async (req, res, next) => {
   try {
@@ -58,6 +59,8 @@ const autenticar = async (req, res, next) => {
       forrajeriaId: usuario.forrajeriaId,
       soloMirar
     };
+    // Costos, ganancias y valor del stock nunca salen del servidor hacia un vendedor.
+    if (usuario.rol === "vendedor") protegerRespuesta(res);
 
     next();
   } catch (error) {

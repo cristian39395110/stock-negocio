@@ -152,7 +152,7 @@ test('importar lista Excel: en el menú, % de cambio, filtros y casilla para no 
   await page.getByRole('checkbox', { name: 'Aplicar YERBA PLAYADITO 1 kg' }).uncheck();
   await expect(page.locator('.vista-previa-container')).toContainText('1 sin tildar (no se tocan)');
   await expect(page.locator('.vista-previa-container')).toContainText('Se cambian 2 precios · se crea 1 producto');
-  await page.getByRole('button', { name: '✓ Confirmar importación' }).click();
+  await page.getByRole('button', { name: /^Aplicar a \d+ productos?$/ }).click();
   await expect.poll(() => llamadas.importar.length).toBe(1);
   const enviadas = llamadas.importar[0].filas;
   expect(enviadas.find(f => f.numeroFila === 1).omitida).toBe(true);

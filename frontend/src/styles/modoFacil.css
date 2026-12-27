@@ -1,0 +1,135 @@
+/* Modo fácil: letra de 18 px o más, texto oscuro y botones de 56 px. Mismos colores del sistema. */
+[hidden] { display: none !important; }
+
+/* Interruptor (se ve en los dos modos) */
+.mf-switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border: 1px solid #6ee7b7; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.mf-switch-perilla { position: relative; flex: none; width: 40px; height: 22px; border-radius: 99px; background: #64748b; }
+.mf-switch-perilla::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+.mf-switch.activo .mf-switch-perilla { background: #059669; } .mf-switch.activo .mf-switch-perilla::after { left: 21px; }
+.mf-switch-tabla { min-height: 36px; border-color: #cbd5e1; }
+.mf-switch-error { display: block; margin-top: 6px; }
+.eq-facil { display: flex; align-items: center; gap: 8px; margin-top: 14px; } .eq-facil input { width: 20px; height: 20px; }
+
+/* Clave del dueño (se ve en los dos modos) */
+.cd-fondo { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 14px; background: rgba(15, 23, 42, .6); }
+.cd-caja { display: grid; gap: 12px; width: min(460px, 100%); max-height: 94vh; overflow: auto; padding: 22px; border-radius: 16px; background: #fff; color: #0f172a; }
+.cd-titulo h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 20px; }
+.cd-caja p { margin: 0; } .cd-caja label { font-size: 16px; }
+.cd-clave { width: 100%; min-height: 52px; font-size: 22px; -webkit-text-security: disc; }
+.cd-nota { color: #334155; font-size: 14px; }
+.cd-botones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.cd-botones .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 46px; }
+.vc-descuento-clave { font-size: 14px; } .vc-descuento-clave summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.vc-descuento-clave span { display: flex; flex-wrap: wrap; gap: 8px; } .vc-descuento-clave input { width: 120px; min-height: 38px; }
+
+/* ---- Pantallas del modo fácil ---- */
+.shell.modo-facil { --text-muted: #1f2937; --text-light: #1f2937; display: block; color: #0b0f0e; font-size: 18px; line-height: 1.4; }
+.modo-facil .workspace { max-width: 1240px; margin: 0 auto; padding: 20px; }
+.mf-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 20px; background: #123c32; color: #fff; font-size: 20px; }
+.mf-pagina { display: grid; gap: 18px; } .mf-pagina > * { min-width: 0; }
+.mf-pagina h1 { margin: 0; font-size: 32px; letter-spacing: -.5px; } .mf-pagina h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 24px; } .mf-pagina h3 { margin: 0; font-size: 20px; }
+.mf-pagina p { margin: 0; }
+.mf-paso { color: #065f46; font-weight: 800; }
+.mf-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 8px 20px; border: 2px solid #065f46; border-radius: 14px; background: #fff; color: #0b0f0e; font: inherit; font-size: 18px; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
+.mf-btn svg { flex: none; }
+.mf-btn:hover { background: #ecfdf5; } .mf-btn:focus-visible, .mf-inicio-boton:focus-visible { outline: 4px solid #f59e0b; outline-offset: 2px; }
+.mf-btn-principal, .mf-btn.mf-elegido { background: #065f46; color: #fff; } .mf-btn-principal:hover { background: #064e3b; }
+.mf-btn:disabled { opacity: 1; border-color: #94a3b8; background: #e2e8f0; color: #334155; cursor: not-allowed; }
+.mf-botones { display: flex; flex-wrap: wrap; gap: 12px; }
+.mf-inicio { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+.mf-inicio-boton { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: 160px; padding: 16px; border: 3px solid #065f46; border-radius: 20px; background: #fff; color: #0b0f0e; font-size: 26px; font-weight: 800; text-align: center; text-decoration: none; }
+.mf-inicio-boton svg { color: #065f46; } .mf-inicio-boton.mf-verde { background: #065f46; color: #fff; } .mf-inicio-boton.mf-verde svg { color: #fff; }
+.mf-inicio-otras { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; margin-top: 12px; }
+.mf-inicio-otras .mf-btn { justify-content: flex-start; text-align: left; }
+.modo-facil .mf-switch { min-height: 56px; border: 2px solid #065f46; background: #fff; font-size: 18px; }
+.mf-campo { display: grid; gap: 8px; font-size: 20px; font-weight: 700; }
+.modo-facil .mf-campo input { width: 100%; min-height: 60px; font-size: 24px; font-weight: 700; border: 2px solid #334155; border-radius: 12px; }
+.mf-tarjeta { display: grid; gap: 14px; align-content: start; padding: 18px; border: 2px solid #94a3b8; border-radius: 16px; background: #fff; } .mf-tarjeta > * { min-width: 0; }
+.mf-aviso { display: grid; gap: 12px; justify-items: start; padding: 14px 16px; border: 2px solid #d97706; border-radius: 14px; background: #fff8eb; font-weight: 600; }
+.mf-aviso-rojo { border-color: #b91c1c; background: #fef2f2; }
+.mf-pregunta { font-size: 26px; font-weight: 800; }
+.mf-foto-producto { width: 180px; height: 180px; object-fit: scale-down; border-radius: 12px; background: #fff; }
+.mf-foto-chica { width: 72px; height: 72px; object-fit: scale-down; border-radius: 10px; background: #fff; }
+.mf-foto { display: grid; gap: 12px; justify-items: start; }
+.mf-foto-vista { max-width: 100%; max-height: 46vh; width: auto; height: auto; object-fit: scale-down; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; }
+.mf-precios { display: grid; gap: 14px; }
+.mf-precio-tarjeta { grid-template-columns: auto minmax(0, 1fr); } .mf-precio-tarjeta > div { display: grid; gap: 8px; }
+.mf-precio-linea { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; } .mf-precio-linea strong { font-size: 36px; color: #065f46; }
+.mf-productos { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; margin: 12px 0; }
+.mf-producto { gap: 8px; } .mf-producto .mf-foto-producto { width: 100%; height: 130px; }
+.mf-agregar { justify-content: flex-start; } .mf-agregar strong { margin-left: auto; white-space: nowrap; }
+.mf-carrito, .mf-resumen-lista { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
+.mf-carrito li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 14px; align-items: center; padding: 14px; border: 2px solid #94a3b8; border-radius: 16px; background: #fff; }
+.mf-carrito li.mf-falta { border-color: #b91c1c; }
+.mf-carrito li > .mf-aviso, .mf-carrito li > .mf-tarjeta, .mf-linea-botones { grid-column: 1 / -1; }
+.mf-linea-texto { grid-column: 2; display: grid; gap: 2px; } .mf-linea-texto strong { font-size: 20px; } .mf-linea-total { grid-column: 3; font-size: 22px; white-space: nowrap; }
+.mf-promo { color: #065f46; font-weight: 700; }
+.mf-linea-botones { display: flex; flex-wrap: wrap; gap: 10px; }
+.mf-cantidad { display: inline-flex; gap: 6px; }
+.mf-cantidad button { display: grid; place-items: center; width: 56px; height: 56px; border: 2px solid #065f46; border-radius: 12px; background: #fff; color: #065f46; cursor: pointer; } .mf-cantidad button:disabled { border-color: #94a3b8; color: #64748b; opacity: 1; }
+.modo-facil .mf-cantidad input { width: 90px; height: 56px; font-size: 24px; font-weight: 800; text-align: center; }
+.mf-medios { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; } .mf-medios .mf-btn { min-height: 72px; font-size: 20px; justify-content: flex-start; text-align: left; }
+.mf-resumen { font-size: 28px; font-weight: 600; } .mf-resumen strong { font-size: 34px; color: #065f46; }
+.mf-resumen-lista li { display: flex; justify-content: space-between; gap: 12px; } .mf-resumen-lista strong { white-space: nowrap; }
+.mf-vuelto { display: flex; align-items: baseline; flex-wrap: wrap; gap: 14px; font-size: 24px; font-weight: 700; } .mf-vuelto strong { font-size: 48px; color: #065f46; }
+.mf-con-barra { padding-bottom: 150px; }
+.mf-barra-total { position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px max(20px, calc((100vw - 1200px) / 2)); border-top: 3px solid #065f46; background: #fff; }
+.mf-total { display: flex; align-items: baseline; gap: 12px; font-weight: 700; } .mf-total strong { font-size: 38px; color: #065f46; line-height: 1.1; }
+.mf-listo { justify-items: center; padding: 36px 16px; border-radius: 20px; background: #ecfdf5; text-align: center; } .mf-listo > svg { color: #047857; } .mf-listo .mf-botones { justify-content: center; } .mf-listo .mf-vuelto { justify-content: center; }
+.mf-datos { display: grid; gap: 8px; margin: 0; } .mf-datos div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; padding-bottom: 6px; border-bottom: 1px solid #cbd5e1; } .mf-datos dd { margin: 0; font-weight: 800; font-size: 22px; }
+.mf-corregir, .mf-alta { display: grid; gap: 16px; } .rf { display: grid; gap: 18px; }
+.mf-alta .ap-mas > *:not(summary) { margin-top: 14px; }
+
+/* Resto de las pantallas (Caja, Fiados, Productos…): las mismas, con letra y botones más grandes. */
+.modo-facil :is(small, p, label, li, td, th, dt, dd, summary, button, a, input, select, textarea, span, em, time) { font-size: max(18px, 1em); }
+.modo-facil .workspace :is(small, p, label, li, td, th, dt, dd, summary, button, a, input, select, textarea, span, em):not([class*='mf-'], [class*='mf-'] *, .lm-contador *) { font-size: max(18px, 1em) !important; letter-spacing: normal; }
+.modo-facil .workspace :is(strong, b, h3, h4, legend) { font-size: max(18px, 1em); }
+.modo-facil .workspace :is(button, select, .btn, summary, input:not([type='checkbox'], [type='radio'])) { min-height: 56px; }
+.modo-facil .workspace :is(.muted, .ps-gris, .ap-gris, .cr-gris, small, h1 + p, th) { color: #1f2937; }
+.modo-facil .workspace input[type='checkbox'], .modo-facil .workspace input[type='radio'] { min-width: 26px; height: 26px; }
+.modo-facil .workspace input::placeholder { color: #475569; }
+.modo-facil .workspace button:disabled { opacity: .75; }
+.modo-facil .vc-vuelto strong { font-size: 48px !important; }
+.modo-facil .vc-efectivo-fila { flex-wrap: wrap; } .modo-facil .vc-efectivo-fila label { flex: 1 1 100%; font-size: 24px !important; }
+.modo-facil .vc-efectivo-campo input { font-size: 28px !important; padding-right: 56px; } .modo-facil .vc-efectivo-campo button { min-width: 48px; justify-content: center; align-items: center; }
+.modo-facil .vc-billetes { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; } .modo-facil .vc-billetes button { font-size: 22px !important; }
+.modo-facil .vc-agregado { font-size: 20px; border-radius: 16px; } .modo-facil .vc-agregado span { white-space: normal; }
+.modo-facil .vc-descuento-clave { padding: 8px 16px; border: 2px solid #94a3b8; border-radius: 14px; background: #fff; } .modo-facil .vc-descuento-clave summary { display: flex; align-items: center; }
+.modo-facil .vc-descuento-clave input { width: 160px; }
+.modo-facil .ps-acciones { flex-wrap: wrap; } .modo-facil .ps-tabla td.ps-celda-acciones { white-space: normal; }
+.modo-facil .ap-pres-ajuste, .modo-facil .ap-fila { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.modo-facil .table-scroll td { white-space: normal; }
+
+@media (max-width: 600px) {
+  .modo-facil .workspace { padding: 14px; } .mf-cabecera { padding: 8px 14px; }
+  .mf-pagina h1 { font-size: 26px; } .mf-botones > .mf-btn { flex: 1 1 100%; }
+  .mf-inicio { grid-template-columns: 1fr 1fr; gap: 12px; } .mf-inicio-boton { min-height: 130px; font-size: 20px; padding: 10px; }
+  .mf-barra-total { padding: 10px 14px; } .mf-barra-total .mf-botones { width: 100%; flex-wrap: nowrap; gap: 8px; } .mf-barra-total .mf-btn { flex: 1 1 50%; padding: 6px 10px; }
+  .mf-con-barra { padding-bottom: 180px; } .mf-precio-tarjeta { grid-template-columns: 1fr; }
+  .mf-tarjeta { padding: 14px; } .mf-resumen { font-size: 24px; }
+}
+
+.modo-facil .mf-alta small, .modo-facil .mf-alta .ap-tipo small { font-size: 18px !important; }
+.modo-facil .form-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); } .modo-facil .form-grid input { width: 100%; min-width: 0; }
+.modo-facil .ps-acciones { display: flex; } .modo-facil .ps-acciones .ps-btn { flex: 1 1 210px; padding: 6px 12px; }
+.modo-facil .workspace .caja-cuadre-total small { color: #fff; }
+.modo-facil .mf-alta p > svg, .modo-facil .mf-alta div > svg { flex: none; }
+/* Lo importante, bien grande (gana sobre el tamaño general de 18 px) */
+.modo-facil .workspace .mf-pregunta { font-size: 26px; }
+.modo-facil .workspace .mf-resumen { font-size: 28px; } .modo-facil .workspace .mf-resumen strong { font-size: 34px; }
+.modo-facil .workspace .mf-total strong { font-size: 38px; } .modo-facil .workspace .mf-precio-linea strong { font-size: 36px; }
+.modo-facil .workspace .mf-vuelto { font-size: 24px; } .modo-facil .workspace .mf-vuelto strong { font-size: 48px; }
+.modo-facil .workspace .mf-linea-texto strong { font-size: 20px; } .modo-facil .workspace .mf-linea-total { font-size: 22px; }
+.modo-facil .workspace .mf-datos dd { font-size: 22px; } .modo-facil .workspace .mf-campo { font-size: 20px; }
+.modo-facil .workspace .mf-inicio-boton { font-size: 26px; } .modo-facil .workspace .mf-medios .mf-btn { font-size: 20px; }
+.modo-facil .workspace .lm-pie p strong { font-size: 32px; } .modo-facil .workspace .ps-recuadro strong { font-size: 28px; }
+.modo-facil .workspace .caja-cuadre b { font-size: 22px; } .modo-facil .workspace .caja-cuadre-total b { font-size: 30px; }
+.modo-facil .workspace .rf :is(label, input, select, legend) { font-size: 18px; }
+.modo-facil .workspace .mf-btn svg { color: inherit; }
+.modo-facil .ps-tabla td[colspan] { grid-column: 1 / -1; }
+@media (max-width: 600px) {
+  .modo-facil .workspace .mf-inicio-boton { font-size: 20px; } .modo-facil .workspace .mf-resumen { font-size: 24px; }
+  .modo-facil .workspace .mf-pregunta { font-size: 23px; }
+}
+@media (max-width: 760px) { .sidebar footer { flex-wrap: wrap; } .sidebar footer .mf-switch { order: 3; flex: 1 1 100%; } }
+.mf-carrito li > .mf-aviso { order: -1; }

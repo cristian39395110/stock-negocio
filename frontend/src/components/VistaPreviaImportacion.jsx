@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import '../styles/listaPrecios.css';
 
 // Vista previa de "Importar lista Excel" (16/11/2026): resumen de cuántos suben, bajan, quedan igual
 // o son nuevos, filtros, % de aumento por producto y una casilla para no aplicar un renglón.
@@ -78,6 +79,7 @@ export const VistaPreviaImportacion = ({
     return nuevo;
   });
 
+  const muchos = datos.filter(f => sePuedeAplicar(f) && f.pct > 30).length;
   const aplicar = datos.filter(f => sePuedeAplicar(f) && !omitidas[f.numeroFila]);
   const seActualizan = aplicar.filter(f => f.accion === 'actualizar' && (f.grupo === 'suben' || f.grupo === 'bajan')).length;
   const seCrean = aplicar.filter(f => f.accion === 'crear').length;
@@ -111,6 +113,8 @@ export const VistaPreviaImportacion = ({
         {cuenta('otros') > 0 && tarjeta('No se cargan', cuenta('otros'), 'no existen, se ignoran o tienen error', '#6d28d9')}
         {resumen.codigosDuplicadosEnArchivo?.length > 0 && tarjeta('Repetidos en el archivo', resumen.codigosDuplicadosEnArchivo.length, 'mismo código en dos filas', '#b91c1c')}
       </div>
+
+      {muchos > 0 && <p className="lp-alerta" role="status">⚠ {muchos === 1 ? 'Hay 1 producto que sube' : `Hay ${muchos} productos que suben`} más del 30 %. Fijate si están bien antes de aplicar.</p>}
 
       {/* Filtros */}
       <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
@@ -153,9 +157,9 @@ export const VistaPreviaImportacion = ({
                 </th>
                 <th>Producto</th>
                 <th>Qué pasa</th>
-                <th>Costo antes → ahora</th>
+                <th>Costo</th>
                 <th>Cambio</th>
-                <th>Precio de venta antes → ahora</th>
+                <th>Precio de venta</th>
                 <th>¿Es el mismo producto?</th>
               </tr>
             </thead>
@@ -192,18 +196,18 @@ export const VistaPreviaImportacion = ({
                     </td>
                     <td>
                       {f.costoAnterior !== null && f.costoAnterior !== undefined
-                        ? <span>{formatearMoneda(f.costoAnterior)} → <strong>{formatearMoneda(f.costoNuevo)}</strong></span>
+                        ? <span>Antes {formatearMoneda(f.costoAnterior)}<br />Ahora <strong>{formatearMoneda(f.costoNuevo)}</strong></span>
                         : <span>{formatearMoneda(f.costoNuevo)}</span>}
                     </td>
                     <td>
-                      {f.grupo === 'suben' && <span style={{ fontWeight: 700, color: '#9a3412', background: '#fff1e6', padding: '3px 9px', borderRadius: 999 }}>▲ {formatearPct(f.pct)}</span>}
+                      {f.grupo === 'suben' && <span style={{ fontWeight: 700, color: '#9a3412', background: '#fff1e6', padding: '3px 9px', borderRadius: 999, ...(f.pct > 30 ? { color: '#fff', background: '#b91c1c' } : {}) }}>{f.pct > 30 ? '⚠' : '▲'} {formatearPct(f.pct)}</span>}
                       {f.grupo === 'bajan' && <span style={{ fontWeight: 700, color: '#1d4ed8', background: '#eff6ff', padding: '3px 9px', borderRadius: 999 }}>▼ {formatearPct(f.pct)}</span>}
                       {f.grupo === 'igual' && <span style={{ color: 'var(--text-muted)' }}>igual</span>}
                       {(f.grupo === 'nuevos' || f.grupo === 'otros') && '—'}
                     </td>
                     <td>
                       {f.precioVentaAnterior !== null && f.precioVentaAnterior !== undefined
-                        ? <span>{formatearMoneda(f.precioVentaAnterior)} → <strong>{formatearMoneda(f.precioVentaNuevo)}</strong></span>
+                        ? <span>Antes {formatearMoneda(f.precioVentaAnterior)}<br />Ahora <strong>{formatearMoneda(f.precioVentaNuevo)}</strong></span>
                         : <strong>{formatearMoneda(f.precioVentaNuevo)}</strong>}
                     </td>
                     <td>
@@ -249,7 +253,7 @@ export const VistaPreviaImportacion = ({
             disabled={cargando}
             style={{ padding: '0.75rem 1.75rem', fontSize: '1rem' }}
           >
-            {cargando ? 'Guardando…' : '✓ Confirmar importación'}
+            {cargando ? 'Guardando…' : `Aplicar a ${seActualizan + seCrean} producto${seActualizan + seCrean === 1 ? '' : 's'}`}
           </button>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Pencil, Printer, Receipt, RotateCcw, X } from 'lucide-react';
 import { apiFetch } from '../services/api';
+import ClaveDueno from './ClaveDueno';
 import { money } from './ComercioUI';
 import { NOMBRE_MEDIO as MEDIOS, imprimirTicket, precioModificado, textoLinea, ticketDeVenta } from '../services/ticketVenta';
 import { facturasDeVentas, useFacturacion, verComprobante } from '../services/facturacion';
@@ -42,6 +43,7 @@ export default function HistorialVentas({ usuario, esDueno, productos = [], vers
   const [seleccion, setSeleccion] = useState(ventaInicial || null);
   const [anulando, setAnulando] = useState(false);
   const [motivo, setMotivo] = useState('');
+  const [pidiendoClave, setPidiendoClave] = useState(false);
   const [devoluciones, setDevoluciones] = useState({});
   const [mensaje, setMensaje] = useState('');
   const [recarga, setRecarga] = useState(0);
@@ -113,24 +115,30 @@ export default function HistorialVentas({ usuario, esDueno, productos = [], vers
     return { d, permiteCerrado: !!pr?.requiereCerrado };
   }).filter(Boolean);
 
-  async function confirmarAnulacion(e) {
+  // El vendedor necesita la clave del dueño también para sus propias ventas (lo controla el servidor).
+  function confirmarAnulacion(e) {
     e.preventDefault();
     if (!motivo.trim()) { setError('Indicá el motivo de la anulación.'); return; }
+    if (esDueno) anular(); else setPidiendoClave(true);
+  }
+  async function anular(autorizacion) {
     const estados = {};
     for (const { d, permiteCerrado } of lineasEnvase) estados[d.id] = permiteCerrado ? devoluciones[d.id] || 'abierto' : 'abierto';
     setCargando(true);
     try {
       const r = await apiFetch(`/ventas/${seleccion.id}/anular`, {
         method: 'POST',
-        body: JSON.stringify({ motivo: motivo.trim(), devoluciones: estados })
+        body: JSON.stringify({ motivo: motivo.trim(), devoluciones: estados, ...(autorizacion ? { permisos: [autorizacion.permiso] } : {}) })
       });
       setMensaje(r.mensaje || 'Venta anulada y stock devuelto.');
-      setSeleccion({ ...seleccion, estado: 'anulada', anuladoPor: usuario?.nombre, fechaAnulacion: new Date().toISOString(), observaciones: `[Anulada: ${motivo.trim()}]` });
+      setSeleccion({ ...seleccion, estado: 'anulada', anuladoPor: usuario?.nombre, fechaAnulacion: new Date().toISOString(), observaciones: `[Anulada: ${motivo.trim()}${autorizacion ? ` · autorizó ${autorizacion.autorizadoPor}` : ''}]` });
       setAnulando(false);
+      setPidiendoClave(false);
       setError('');
       setRecarga(n => n + 1);
       if (onAnulada) await onAnulada();
     } catch (err) {
+      if (autorizacion) throw err; // se muestra en la ventana de la clave
       setError(err.message);
     } finally {
       setCargando(false);
@@ -339,7 +347,7 @@ export default function HistorialVentas({ usuario, esDueno, productos = [], vers
 
                 <p className="muted">
                   El stock se repone exactamente y la caja descuenta {money(seleccion.total)}.
-                  {!esDueno && ' El dueño verá que la anulaste vos.'}
+                  {!esDueno && ' Hace falta la clave del dueño, y queda anotado que la pediste vos.'}
                 </p>
 
                 <div className="hv-form-botones">
@@ -350,6 +358,10 @@ export default function HistorialVentas({ usuario, esDueno, productos = [], vers
             )}
           </aside>
         </div>
+      )}
+      {pidiendoClave && (
+        <ClaveDueno titulo={`Anular la venta #${seleccion.id}`} detalle={`Se devuelven ${money(seleccion.total)} y los productos vuelven al stock.`}
+          accion="anular_venta" datos={{ ventaId: seleccion.id }} onAutorizado={anular} onCerrar={() => setPidiendoClave(false)} />
       )}
     </div>
   );

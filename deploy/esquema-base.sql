@@ -1,5 +1,5 @@
 -- Estructura de la base de Control de stock (sin datos).
--- Generado por deploy/generar-esquema.js el 2026-12-26T15:54:57.478Z desde la base local.
+-- Generado por deploy/generar-esquema.js el 2026-12-27T00:10:04.903Z desde la base local.
 -- Solo crea tablas que no existan: no borra ni modifica nada.
 
 
@@ -835,6 +835,7 @@ CREATE TABLE IF NOT EXISTS `usuarios` (
   `ultimoAcceso` datetime DEFAULT NULL,
   `createdAt` datetime NOT NULL,
   `updatedAt` datetime NOT NULL,
+  `modoFacil` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `usuario` (`usuario`),
   UNIQUE KEY `usuarios_usuario` (`usuario`),

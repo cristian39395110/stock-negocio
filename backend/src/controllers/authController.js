@@ -66,6 +66,7 @@ const login = async (req, res) => {
         nombre: user.nombre,
         usuario: user.usuario,
         rol: user.rol,
+        modoFacil: !!user.modoFacil,
         forrajeriaId: user.forrajeriaId,
         forrajeria: user.forrajeria
           ? {
@@ -91,7 +92,7 @@ const login = async (req, res) => {
 const me = async (req, res) => {
   try {
     const user = await Usuario.findByPk(req.usuario.id, {
-      attributes: ["id", "nombre", "usuario", "email", "rol", "forrajeriaId", "activo"],
+      attributes: ["id", "nombre", "usuario", "email", "rol", "modoFacil", "forrajeriaId", "activo"],
       include: [{ model: Forrajeria, as: "forrajeria" }]
     });
 

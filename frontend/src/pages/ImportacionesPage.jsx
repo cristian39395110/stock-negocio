@@ -3,6 +3,7 @@ import { apiFetch } from '../services/api';
 import { MapeoColumnas } from '../components/MapeoColumnas';
 import { VistaPreviaImportacion } from '../components/VistaPreviaImportacion';
 import { OpcionesImportacion } from '../components/OpcionesImportacion';
+import { ColumnasDudosas, columnasDudosas } from '../components/ColumnasDudosas';
 import './ImportacionesPage.css';
 
 export const ImportacionesPage = () => {
@@ -14,6 +15,7 @@ export const ImportacionesPage = () => {
   const [muestra, setMuestra] = useState([]);
   const [hojaSeleccionada, setHojaSeleccionada] = useState('');
   const [mapeo, setMapeo] = useState({});
+  const [dudas, setDudas] = useState([]); // columnas que no quedan claras: se preguntan
   const [configuracion, setConfiguracion] = useState({
     tipoAccion: 'importar_nuevos_y_actualizar',
     tipoPrecioArchivo: 'costo',
@@ -84,6 +86,7 @@ export const ImportacionesPage = () => {
           else if (cLower.includes('unid') || cLower.includes('med')) mapeoAuto[col] = 'unidad';
           else mapeoAuto[col] = 'ignorar';
         });
+        setDudas(columnasDudosas(res.columnas, res.muestra, mapeoAuto));
         setMapeo(mapeoAuto);
 
         setPaso(2);
@@ -312,6 +315,15 @@ export const ImportacionesPage = () => {
                 </div>
               )}
 
+              <ColumnasDudosas dudas={dudas} muestra={muestra} onContestar={(duda, columna, campo) => {
+                const nuevo = { ...mapeo };
+                if (duda.tipo === 'precio') nuevo[columna] = campo;
+                else duda.columnas.forEach(c => { nuevo[c] = c === columna ? duda.campo : 'ignorar'; });
+                setMapeo(nuevo);
+                setDudas(ds => ds.filter(d => d !== duda));
+                // Si el archivo solo trae el precio al que vende, se actualiza ese precio directo (sin recargo).
+                if (duda.tipo === 'precio' && campo !== 'ignorar') setConfiguracion(c => ({ ...c, tipoPrecioArchivo: Object.values(nuevo).includes('costo') ? 'costo' : 'precio_venta' }));
+              }} />
               <OpcionesImportacion configuracion={configuracion} onChange={setConfiguracion} mapeo={mapeo} onMapeo={setMapeo} onReleer={() => handleCambiarHoja(hojaSeleccionada)} />
               <MapeoColumnas
                 columnas={columnas}
@@ -334,9 +346,9 @@ export const ImportacionesPage = () => {
                   type="button"
                   className="btn btn-primary"
                   onClick={handleGenerarVistaPrevia}
-                  disabled={cargando}
+                  disabled={cargando || dudas.length > 0}
                 >
-                  {cargando ? 'Calculando Vista Previa...' : 'Generar Vista Previa Obligatoria →'}
+                  {dudas.length > 0 ? 'Contestá primero la pregunta de arriba' : cargando ? 'Calculando Vista Previa...' : 'Generar Vista Previa Obligatoria →'}
                 </button>
               </div>
             </div>

@@ -176,7 +176,19 @@ function renglonDudoso(cs,e=null){
   return true;
 }
 
-async function analizar(tenant,user,files,key,modo){
+// Respuestas a "¿cuál es la columna de…?": { indiceDeHoja: { campo: 'D' } }. Solo campos y letras conocidos.
+function respuestasColumnas(v){
+  // La carga detallada no muestra la pregunta: sin este dato se lee como siempre.
+  if(v===undefined)return null;
+  let r;try{r=JSON.parse(v||'{}');}catch{throw error('Respuesta de columnas inválida.');}
+  if(!r||typeof r!=='object'||Array.isArray(r))throw error('Respuesta de columnas inválida.');
+  const limpio={};
+  for(const [hoja,campos] of Object.entries(r)){if(!/^\d{1,2}$/.test(hoja)||!campos||typeof campos!=='object')throw error('Respuesta de columnas inválida.');limpio[hoja]={};for(const [c,l] of Object.entries(campos)){if(!['descripcion','cantidad','costoUnitario'].includes(c)||!/^[A-Z]{0,3}$/.test(l))throw error('Respuesta de columnas inválida.');limpio[hoja][c]=l;}}
+  return limpio;
+}
+
+async function analizar(tenant,user,files,key,modo,columnas){
+  const respuestas=respuestasColumnas(columnas);
   const modoCarga=modo==='precios'?'precios':'ingreso';
   if(typeof key!=='string'||!/^[0-9a-f-]{36}$/i.test(key))throw error('La carga necesita una clave de reintento válida.');
   const {Remito,Detalle}=modelos();
@@ -233,7 +245,7 @@ if (archivosDocumento.length === 1) {
     const contenido = await documentos.leerExcel(archivo);
     // Primero por columnas (la IA solo dice qué es cada columna; se leen todas las filas sin IA).
     // Si no se pueden reconocer las columnas, por bloques con IA (remitoTextoIAService.analizarExcel).
-    doc = await excelColumnas.leer(contenido, undefined, modoCarga)
+    doc = await excelColumnas.leer(contenido, undefined, modoCarga, respuestas)
       || await textoIA.analizarExcel(contenido, undefined, modoCarga);
   } else {
     throw error('Formato de documento no compatible.');

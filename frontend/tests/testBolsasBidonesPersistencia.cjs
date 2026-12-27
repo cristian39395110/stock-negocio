@@ -110,7 +110,7 @@ const app=require('../../backend/src/app');
   assert.equal(fresh.presentaciones[3].precioVenta,'6999.00');assert.equal(fresh.presentaciones[3].modoPrecio,'manual');
   // Una recepción usa el costo promedio real y ofrece revisar, sin cambiar precios silenciosamente.
   await page.goto(base+'/productos');await page.getByLabel('Buscar producto',{exact:true}).fill('Detergente persistente');
-  await page.getByRole('button',{name:'Ingreso / ajuste',exact:true}).click();
+  await page.getByRole('button',{name:'Sumar o corregir stock',exact:true}).click();
   await page.getByLabel('Presentación',{exact:false}).and(page.getByRole('combobox')).selectOption(String(lprs[4].id));
   await page.getByLabel('Cantidad',{exact:true}).fill('1');
   await page.getByLabel('Costo por presentación recibida (opcional)',{exact:true}).fill('40000');

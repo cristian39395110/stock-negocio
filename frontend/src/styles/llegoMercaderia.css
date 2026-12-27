@@ -1,0 +1,50 @@
+.lm { display: grid; gap: 18px; margin-top: 16px; }
+.lm > *, .lm-lista li > * { min-width: 0; }
+.lm-buscar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+.lm-campo { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.lm-campo input { min-height: 46px; font-size: 18px; width: 150px; }
+.lm-campo-ancho { flex: 1 1 280px; } .lm-campo-ancho input { width: 100%; }
+.lm-buscar > .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; }
+.lm-buscar > small, .lm-buscar > .panel, .lm-hallados, .lm-anotado { flex: 1 1 100%; }
+.lm-hallados { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lm-hallados button { display: flex; align-items: center; gap: 10px; width: 100%; justify-content: flex-start; text-align: left; }
+.lm-anotado { display: flex; align-items: center; gap: 6px; margin: 0; color: #065f46; font-weight: 700; }
+.lm-nuevo { margin: 0; padding: 14px; border: 1px solid #93c5fd; border-radius: 12px; background: #eff6ff; color: #0f172a; font-weight: 600; }
+.lm-lista { padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+.lm-lista h2 { margin: 0 0 8px; font-size: 20px; }
+.lm-lista ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.lm-lista li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto; gap: 6px 14px; align-items: center; padding: 12px; border: 1px solid #cbd5e1; border-radius: 12px; }
+.lm-lista li.lm-falta { border-color: #d97706; background: #fffaf2; }
+.lm-foto-chica { width: 56px; height: 56px; object-fit: scale-down; border-radius: 8px; background: #fff; }
+span.lm-foto-chica { background: #eef2f1; }
+.lm-lista .lm-foto-chica { grid-row: 1 / span 2; align-self: start; }
+.lm-nombre { overflow-wrap: anywhere; }
+.lm-datos { grid-column: 2; margin: 0; }
+.lm-campos { grid-column: 2; display: flex; flex-wrap: wrap; gap: 10px; }
+.lm-campos input { width: 120px; min-height: 40px; font-size: 16px; } .lm-campos select { min-height: 40px; }
+.lm-total-linea { grid-column: 3; grid-row: 1 / span 2; font-size: 18px; white-space: nowrap; }
+.lm-acciones { grid-column: 4; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; gap: 8px; }
+.lm-acciones .btn { display: inline-flex; align-items: center; gap: 6px; }
+.lm-pregunta, .lm-decidido { grid-column: 1 / -1; margin: 0; }
+.lm-lista .lm-pregunta { padding: 12px; border-radius: 10px; background: #fff4e5; }
+.lm-pregunta p { margin: 0 0 10px; }
+.lm-botones { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.lm-decidido { color: #065f46; font-weight: 600; }
+.lm-pie { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 14px -18px -18px; padding: 14px 18px; border-top: 2px solid #065f46; border-radius: 0 0 14px 14px; background: #fff; }
+.lm-pie p { margin: 0; font-size: 18px; } .lm-pie p strong { font-size: 28px; color: #065f46; }
+.lm-pie .lm-pendiente { color: #7a3e00; font-weight: 700; font-size: 16px; }
+.lm-terminar.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 54px; padding: 0 26px; font-size: 18px; font-weight: 800; }
+.lm-hecho { display: grid; justify-items: center; gap: 12px; margin-top: 24px; padding: 36px 18px; border-radius: 16px; background: #ecfdf5; color: #0f172a; text-align: center; }
+.lm-hecho svg:first-child { color: #047857; } .lm-hecho .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; }
+.lm-contador { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.lm-contador button { display: grid; place-items: center; flex: none; width: 84px; height: 84px; border: 2px solid #065f46; border-radius: 18px; background: #fff; color: #065f46; cursor: pointer; }
+.modo-facil .lm-contador input { width: 100%; max-width: 200px; min-width: 0; height: 96px; font-size: 56px !important; font-weight: 800; text-align: center; }
+@media (max-width: 700px) {
+  .lm-lista, .lm-buscar { padding: 12px; }
+  .lm-lista li { grid-template-columns: 56px minmax(0, 1fr) auto; }
+  .lm-campos, .lm-datos { grid-column: 1 / -1; }
+  .lm-lista .lm-foto-chica, .lm-total-linea { grid-row: 1; }
+  .lm-acciones { grid-column: 1 / -1; grid-row: auto; }
+  .lm-pie { margin: 12px -12px -12px; padding: 12px; } .lm-terminar { width: 100%; justify-content: center; }
+  .lm-contador button { width: 68px; height: 68px; }
+}

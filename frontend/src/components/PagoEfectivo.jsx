@@ -7,12 +7,12 @@ import { BILLETES, sumarBillete } from '../services/vuelto';
  * "Paga con" (opcional) para ventas en efectivo: importe escrito, billetes que se van sumando o "Importe justo".
  *  pago: { texto, justo }
  */
-export default function PagoEfectivo({ pago, onCambiar, totalCentavos }) {
+export default function PagoEfectivo({ pago, onCambiar, totalCentavos, titulo = 'Paga con' }) {
   const valor = pago.justo ? (totalCentavos / 100).toLocaleString('es-AR', { minimumFractionDigits: totalCentavos % 100 ? 2 : 0, useGrouping: 'always' }) : pago.texto;
   return (
     <div className="vc-efectivo">
       <div className="vc-efectivo-fila">
-        <label htmlFor="vc-paga-con"><Banknote size={16} aria-hidden="true" /> Paga con</label>
+        <label htmlFor="vc-paga-con"><Banknote size={16} aria-hidden="true" /> {titulo}</label>
         <span className="vc-efectivo-campo">
           <input
             id="vc-paga-con"

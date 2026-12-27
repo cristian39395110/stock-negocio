@@ -19,8 +19,8 @@ const upload = multer({
   limits: {
     files: MAX_ARCHIVOS,
     fileSize: MAX_ARCHIVO,
-    fields: 2,
-    fieldSize: 100
+    fields: 3,
+    fieldSize: 1000
   },
   fileFilter(req, file, cb) {
     if (!TIPOS[file.mimetype]) {

@@ -108,6 +108,16 @@ export const AuthProvider = ({ children }) => {
     window.location.assign('/administracion');
   };
 
+  // Se guarda en el usuario (no en el navegador): vale en cualquier dispositivo donde entre.
+  const cambiarModoFacil = async activo => {
+    const r = await apiFetch('/usuarios/mi-modo-facil', { method: 'PUT', body: JSON.stringify({ modoFacil: activo }) });
+    setUsuario(u => {
+      const nuevo = { ...u, modoFacil: r.usuario.modoFacil };
+      localStorage.setItem('saas_usuario', JSON.stringify(nuevo));
+      return nuevo;
+    });
+  };
+
   const logout = () => {
     // Mirando un negocio, "cerrar sesión" (o el vencimiento del acceso) vuelve al panel del superadmin.
     if (leerMirando()) { salirDeMirar(); return; }
@@ -133,6 +143,8 @@ export const AuthProvider = ({ children }) => {
         entrarAMirar,
         salirDeMirar,
         mirando: leerMirando(),
+        cambiarModoFacil,
+        modoFacil: !!usuario?.modoFacil && ['dueño', 'vendedor'].includes(usuario?.rol) && !leerMirando(),
         esSuperadmin: usuario?.rol === 'superadmin',
         esDueno: usuario?.rol === 'dueño',
         esVendedor: usuario?.rol === 'vendedor',

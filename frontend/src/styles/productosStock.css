@@ -65,7 +65,8 @@
 .ps-recuadro-sin { background: #fdeeec; border-color: #f2c4bf; color: #9b1c12; }
 .ps-recuadro-foto { background: var(--ps-azul-fondo); border-color: #c9d6f0; color: var(--ps-azul-osc); }
 .ps-recuadro-accion {
-  position: absolute; top: 10px; right: 10px; min-height: 32px; padding: 0 10px; border-radius: 8px;
+  /* Debajo del número: arriba a la derecha tapaba el texto "Sin foto". */
+  align-self: flex-start; margin: 0 18px 12px; min-height: 32px; padding: 0 10px; border-radius: 8px;
   border: 1px solid #b9c7e3; background: #fff; color: var(--ps-azul-osc); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
 }
 
@@ -109,14 +110,15 @@
 .ps-precios { display: flex; flex-wrap: wrap; gap: 6px; max-width: 420px; }
 .ps-precio { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 9px; background: var(--ps-suave); font-size: 13px; }
 .ps-precio > span { color: #4a4a46; }
-.ps-precio strong { font-size: 14px; }
+.ps-precio strong { font-size: 16px; }
 .ps-stock { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ps-stock strong { font-size: 17px; }
 .ps-estado { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 9px; }
 .ps-estado-bien { color: #17643a; background: #eaf5ee; }
 .ps-estado-bajo { color: #8a4b08; background: #fff4e5; }
 .ps-estado-sin { color: #9b1c12; background: #fdeeec; }
-.ps-celda-costo strong { font-size: 14px; }
+.ps-celda-costo strong { font-size: 13px; font-weight: 600; }
+.ps-costo-etiqueta { display: block; font-size: 12px; color: #4a4a46; }
 /* Acciones en dos renglones compactos: [Editar][Subir precio] / [Ingreso / ajuste][⋯] */
 /* La columna toma justo el ancho de sus botones (no se aprietan ni se cortan). */
 /* Anchos fijos: foto, stock, costo y acciones; producto y precios reparten el resto. */
@@ -222,7 +224,7 @@
   .ps-cabecera-botones .ps-btn { flex: 1 1 140px; font-size: 13px; padding: 0 10px; }
   .ps-cabecera-botones .ps-btn-primario { order: -1; flex-basis: 100%; font-size: 15px; }
   .ps-recuadro strong { font-size: 22px; }
-  .ps-recuadro-accion { position: static; margin: 0 12px 10px; }
+  .ps-recuadro-accion { margin: 0 12px 10px; }
   .ps-filtros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .ps-buscar { grid-column: 1 / -1; }
   .ps-filtros select { min-height: 44px; padding: 0 6px; font-size: 12.5px; max-width: none; width: 100%; }

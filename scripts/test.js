@@ -5,7 +5,7 @@ if (!/test/i.test(process.env.DB_NAME||'')) {console.error('Definí DB_NAME con 
 const testEnv={...process.env,DB_NAME:`${process.env.DB_NAME.slice(0,40)}_${Date.now()}`,NODE_ENV:'test',MERCADOPAGO_MOCK:'true'};
 const setup=spawnSync(process.execPath,['scripts/prepararBasePruebas.js'],{cwd,stdio:'inherit',windowsHide:true,env:testEnv});
 if(setup.status!==0)process.exit(setup.status||1);
-for(const test of ['testImportadorYPrecios.js','testSuscripciones.js','testMultiempresaAislamiento.js','testApiSeguridad.js','testComercio.js','testSuscripcionPanel.js','testCatalogoReferencia.js']) {
+for(const test of ['testImportadorYPrecios.js','testSuscripciones.js','testMultiempresaAislamiento.js','testApiSeguridad.js','testComercio.js','testSuscripcionPanel.js','testCatalogoReferencia.js','testModoFacilPermisos.js']) {
   const result=spawnSync(process.execPath,[`tests/${test}`],{cwd,stdio:'inherit',windowsHide:true,env:{...testEnv,MERCADOPAGO_MOCK:test==='testApiSeguridad.js'?'false':'true'}});
   if(result.status!==0)process.exit(result.status||1);
 }

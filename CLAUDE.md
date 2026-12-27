@@ -19,6 +19,8 @@ Programa de control de stock para varios negocios (forrajerías, almacenes, kios
   ```
 - Suite completa desde la raíz: `DB_NAME=forrajeria_test node scripts/test.js`. `testImportadorYPrecios` Caso 13 (leer una tabla dentro de un PDF) ya fallaba antes de 2026-12-26 y no tiene que ver con el catálogo.
 - Pantalla de Ventas completa (navegador + backend real, 1 minuto): preparar la base y después `cd frontend && node node_modules/vite/bin/vite.js build && DB_NAME=forrajeria_test_<algo> NODE_ENV=test node tests/testVentasMostrador.cjs`. Deja capturas en `frontend/test-results/mostrador`.
+- Modo fácil, llegó mercadería, precios, fotos y permisos (navegador + backend real; el súper y la IA son simulados): `node tests/testModoFacil.cjs <parte>` desde `frontend`, con `ventas`, `mercaderia`, `precios`, `permisos` o `pantallas`. Se pueden correr a la vez si cada una usa su propia base. Capturas en `frontend/test-results/facil`.
+- Pruebas viejas que ya fallaban antes de 2026-12-27 y siguen igual: en `frontend/tests`, testCaja, testCargaFraccionada, testBolsasBidonesPersistencia, testModulosCompletos, testEscanerCarrito, testMixtoProveedoresTipos, testPreciosPromosRemitos y testProveedoresProductos (buscan pantallas o textos que ya cambiaron); en `backend/tests`, testAltaRapida, testRemitosIA y testEliminarNegocio.
 - Compilar el frontend: `cd frontend && node node_modules/vite/bin/vite.js build`.
 
 ## Subir al VPS
@@ -81,9 +83,25 @@ Cuando un negocio escanea un código o escribe un nombre (por ejemplo "pure"), s
 - Fotos de productos: `object-fit: scale-down` con fondo blanco (entera y sin agrandar las chicas).
 - El ticket (`services/ticketVenta.js`) no es factura; la factura electrónica va aparte (`ComprobanteVista`).
 
-## Estado al 2026-12-26
+## Modo fácil
+- Se guarda en `usuarios.modoFacil` (no en el navegador). Lo cambia cada usuario con el interruptor "Modo fácil - letra grande" y el dueño desde Equipo.
+- Cambia la pantalla, no las reglas: usa los mismos servicios de ventas, stock, caja y precios. Las pantallas propias están en `components/facil/`, `InicioFacilPage` y `BuscarPrecioPage`; las demás son las normales agrandadas por `styles/modoFacil.css` (letra de 18 px o más, botones de 56 px).
+- Los errores se traducen a palabras simples en `services/mensajesFaciles.js`.
+
+## Permisos del vendedor
+- Nunca recibe costos, ganancias, márgenes ni el valor del stock: `costosVendedorService.js` los saca de toda respuesta de la API. Un dato nuevo de costo tiene que tener costo, ganancia, margen o recargo en el nombre para que se saque solo.
+- Cambiar un precio, hacer un descuento o anular (aun una venta propia) pide la clave del dueño (`autorizacionService.js`). El permiso vale 15 minutos, una sola vez y para esos datos exactos. Queda anotado quién pidió y quién autorizó (Equipo → "Permisos dados con tu clave").
+- Los permisos usados se recuerdan en memoria: pm2 tiene que correr una sola instancia. Sin internet no se puede autorizar.
+
+## Llegó mercadería
+- "Escanear y contar" (`LlegoMercaderia.jsx`, `POST /productos/ingreso-mercaderia`): solo dueño. Nada entra al stock hasta "Terminar", que guarda todo o nada y no se duplica si se reintenta.
+- Si la IA no está segura de una columna del Excel, pregunta (error 409 `FALTA_COLUMNA`) en vez de adivinar.
+- Toda actualización de precios pasa por la lista Antes / Ahora (`ListaPrecios.jsx`), que marca los aumentos de más del 30 %.
+
+## Estado al 2026-12-27
 - Commits: d675226 (estado inicial), 2878a57 (catálogo), d9c8b65 (sugerencias), a4d8a65 (primero el súper).
 - Ya subido al VPS: el catálogo (2878a57), con la migración `aplicarCatalogoReferencia.js`.
+- Terminado y sin subir al VPS: 61995ab (mejoras de Ventas) y el modo fácil. La migración `aplicarModoFacil.js` agrega solo `usuarios.modoFacil`. En la PC del dueño hay que correrla también: `node scripts/aplicarModoFacil.js --aplicar` desde `backend`.
 - Pendiente:
   1. Subir d9c8b65 y a4d8a65 con `.\deploy\armar-paquete.ps1 -Subir`. La migración `aplicarCatalogoSugerencias.js` crea solo `catalogo_referencia_descartes`.
   2. El súper tiene que estar subido con su commit de98be4 (lo hace la sesión del súper).

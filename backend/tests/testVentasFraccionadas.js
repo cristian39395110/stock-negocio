@@ -137,7 +137,11 @@ async function main(){
     await assert.rejects(ventas.anular(t.id,seller,ajena.id,{motivo:'No es mía'}),/tus propias ventas/);
     const antesStock=await stock(alimento.id),antesCaja=(await caja.actual(t.id,owner)).caja.saldoFinalEsperado;
     const devol=Object.fromEntries((await M.DetalleVenta.findAll({where:{ventaId:propia.id}})).map(d=>[d.id,'abierto']));
-    await ventas.anular(t.id,seller,propia.id,{motivo:'Cliente arrepentido',devoluciones:devol});
+    // Aunque sea propia, hace falta la clave del dueño (2026-12-26).
+    await assert.rejects(ventas.anular(t.id,seller,propia.id,{motivo:'Cliente arrepentido',devoluciones:devol}),/clave del dueño/);
+    const claveDueno=require('node:crypto').randomUUID();await (await M.Usuario.findByPk(owner.id)).update({passwordHash:await require('bcryptjs').hash(claveDueno,4)});
+    const permiso=async ventaId=>(await require('../src/services/autorizacionService').pedir(t.id,seller,{clave:claveDueno,accion:'anular_venta',datos:{ventaId}})).permiso;
+    await ventas.anular(t.id,seller,propia.id,{motivo:'Cliente arrepentido',devoluciones:devol,permisos:[await permiso(propia.id)]});
     assert.equal(await stock(alimento.id),(Number(antesStock)+0.3).toFixed(3));
     // La caja descuenta exactamente lo cobrado (incluye la promoción del 10% creada antes).
     assert.equal(propia.total,'405.00');
@@ -165,7 +169,8 @@ async function main(){
       assert.equal((await post(`/ventas/${otra.id}/anular`,seller,{motivo:'x'})).status,400,'no anula ventas ajenas por API');
       assert.equal((await post(`/ventas/${propia.id}/anular`,seller,{motivo:'otra vez'})).status,400,'no se anula dos veces');
       const nueva=await venta(seller,[linea(escoba,unidad,'1')]);
-      assert.equal((await post(`/ventas/${nueva.id}/anular`,seller,{motivo:'Por API'})).status,200,'vendedor anula la propia por API');
+      assert.equal((await post(`/ventas/${nueva.id}/anular`,seller,{motivo:'Por API'})).status,403,'sin la clave del dueño no se anula por API');
+      assert.equal((await post(`/ventas/${nueva.id}/anular`,seller,{motivo:'Por API',permisos:[await permiso(nueva.id)]})).status,200,'vendedor anula la propia por API con la clave');
       assert.equal((await get('/ventas',otherOwner)).ventas.length,0,'otro negocio no ve ventas ajenas');
     }finally{server.close();}
   });

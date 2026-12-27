@@ -12,6 +12,9 @@ import {
 } from '../services/cargaRapida';
 import { interpretarRenglon, sugerirPresentacion } from '../services/remitoInterpretacion';
 import { completarFotosComprobante } from '../services/fotosRemito';
+import ListaPrecios from './ListaPrecios';
+import PreguntaColumna from './PreguntaColumna';
+import RemitoFacil from './facil/RemitoFacil';
 import '../styles/cargaRapida.css';
 
 // Carga rápida: foto de la factura o de la lista de precios → "Esto es lo que voy a hacer" → un botón.
@@ -68,8 +71,13 @@ async function achicarParaLectura(archivo) {
   }
 }
 
-export default function CargaRapidaFactura({ proveedores = [], onIngresado }) {
-  const [modo, setModo] = useState('ingreso');
+// facil: revisión de a un renglón, grande. modoInicial 'precios': entra directo a "Lista de precios".
+export default function CargaRapidaFactura({ proveedores = [], onIngresado, facil = false, modoInicial = 'ingreso' }) {
+  const [modo, setModo] = useState(modoInicial);
+  // La IA no está segura de una columna del Excel: se pregunta. respuestas: { hoja: { campo: letra } }.
+  const [pregunta, setPregunta] = useState(null);
+  const respuestas = useRef({});
+  const [viendoPrecios, setViendoPrecios] = useState(false);
   const [archivos, setArchivos] = useState([]);
   const [fase, setFase] = useState('subir');
   const [remito, setRemito] = useState(null);
@@ -140,6 +148,7 @@ export default function CargaRapidaFactura({ proveedores = [], onIngresado }) {
   async function agregarArchivos(lista, esDocumento) {
     const nuevos = [...lista];
     if (!nuevos.length) return;
+    respuestas.current = {};
     setError('');
     if (esDocumento) {
       archivos.forEach(a => a.url && URL.revokeObjectURL(a.url));
@@ -175,6 +184,7 @@ export default function CargaRapidaFactura({ proveedores = [], onIngresado }) {
       numeroComprobante: r.numeroComprobante || ''
     });
     setRemito(r);
+    setViendoPrecios(false);
     setDecisiones({});
     setAjustes({});
     setPctsTodos({ cerrado: '', suelto: '', unidad: '' });
@@ -195,8 +205,15 @@ export default function CargaRapidaFactura({ proveedores = [], onIngresado }) {
       const form = new FormData();
       form.append('claveIdempotencia', clave.current);
       form.append('modo', modo);
+      form.append('columnas', JSON.stringify(respuestas.current));
       archivos.forEach(a => form.append('imagenes', a.archivo));
-      const r = await apiFetch('/remitos-ia/analizar', { method: 'POST', body: form });
+      let r;
+      try { r = await apiFetch('/remitos-ia/analizar', { method: 'POST', body: form }); }
+      catch (e) {
+        if (e.data?.codigo !== 'FALTA_COLUMNA') throw e;
+        setPregunta(e.data.pregunta);
+        return;
+      }
       if (!r.remito) throw new Error('No se pudo leer el comprobante.');
       if (r.remito.estado === 'confirmado' || r.remito.estado === 'precios_actualizados') throw new Error('Este comprobante ya fue cargado.');
       prepararRevision(r.remito);
@@ -204,6 +221,13 @@ export default function CargaRapidaFactura({ proveedores = [], onIngresado }) {
       cargarHistorial();
     });
     if (!ok) setFase('subir');
+  }
+
+  function contestarColumna(columna) {
+    const { hoja, campo } = pregunta;
+    respuestas.current = { ...respuestas.current, [hoja]: { ...respuestas.current[hoja], [campo]: columna } };
+    setPregunta(null);
+    leer();
   }
 
   async function abrirAnterior(item) {
@@ -217,6 +241,7 @@ export default function CargaRapidaFactura({ proveedores = [], onIngresado }) {
   function empezarDeNuevo() {
     archivos.forEach(a => a.url && URL.revokeObjectURL(a.url));
     setArchivos([]);
+    respuestas.current = {};
     setRemito(null);
     setResultado(null);
     setFotos(null);
@@ -314,20 +339,21 @@ export default function CargaRapidaFactura({ proveedores = [], onIngresado }) {
       .catch(() => setFotos({ agregadas: 0, buscadas: 0 }));
   }
 
-  async function confirmar() {
+  // elegidos: productos marcados en la lista "Antes / Ahora" (solo lista de precios).
+  async function confirmar(elegidos) {
     if (motivoBloqueo || !remito) return;
     // Muchos productos nuevos de golpe: una pregunta más para no equivocarse.
     if (modoRemito === 'ingreso' && res.nuevos >= 10 && !window.confirm(`Se van a crear ${res.nuevos} productos nuevos y entrar al stock. ¿Confirmás?`)) return;
     let hecho = null;
     await ejecutar(async () => {
       if (modoRemito === 'precios') {
-        const items = itemsLista(remito, filas, precios, redondeo.direccion);
+        const items = itemsLista(remito, filas, precios, redondeo.direccion).filter(i => elegidos.includes(i.productoId));
         if (!items.length) throw new Error('No hay productos para actualizar.');
         const r = await apiFetch(`/remitos-ia/${remito.id}/actualizar-precios`, { method: 'POST', body: JSON.stringify({ items }) });
-        hecho = { modo: 'precios', productos: r.resultado?.productos ?? items.length, precios: r.resultado?.precios ?? res.preciosCambian };
+        hecho = { modo: 'precios', productos: r.resultado?.productos ?? items.length, precios: r.resultado?.precios ?? items.reduce((n, i) => n + i.precios.length, 0) };
         seguirFotos(completarFotosComprobante(
-          filas.filter(f => f.estado === 'listo').map(f => ({ ...remito.detalles.find(d => d.id === f.id), revision: { productoId: f.producto.id } })),
-          { soloProductoIds: new Set(filas.filter(f => f.estado === 'listo').map(f => Number(f.producto.id))) }
+          filas.filter(f => f.estado === 'listo' && elegidos.includes(Number(f.producto.id))).map(f => ({ ...remito.detalles.find(d => d.id === f.id), revision: { productoId: f.producto.id } })),
+          { soloProductoIds: new Set(elegidos) }
         ));
         return;
       }
@@ -377,11 +403,13 @@ export default function CargaRapidaFactura({ proveedores = [], onIngresado }) {
     );
   }
 
+  if (pregunta) return <PreguntaColumna pregunta={pregunta} busy={busy} onElegir={contestarColumna} onCancelar={() => { setPregunta(null); empezarDeNuevo(); }} />;
+
   if (fase !== 'revisar' || !remito) {
     return (
       <section className="cr">
         <Aviso error={error} mensaje={mensaje} />
-        <div className="cr-bloque">
+        <div className="cr-bloque" hidden={facil}>
           <h2 className="cr-h2">¿Qué vas a cargar?</h2>
           <div className="cr-modos" role="radiogroup" aria-label="Qué vas a cargar">
             <button type="button" role="radio" aria-checked={modo === 'ingreso'} className={`cr-modo ${modo === 'ingreso' ? 'activo' : ''}`} onClick={() => setModo('ingreso')} disabled={fase === 'leyendo'}>
@@ -492,29 +520,7 @@ export default function CargaRapidaFactura({ proveedores = [], onIngresado }) {
   const enPestana = (f, i) => filtros[pestana](f, i);
   const cuenta = id => filas.filter((f, i) => filtros[id](f, i)).length;
 
-  return (
-    <section className={`cr cr-revision${esLista ? ' cr-precios-solo' : ''}`}>
-      <header className="cr-cabecera">
-        <div>
-          <div className="cr-sobre">{esLista ? 'Lista de precios · comparada con tus precios' : 'Factura o remito'}</div>
-          <h2 className="cr-titulo">{titulo}</h2>
-          <div className="cr-sub">
-            {[remito.tipoComprobante, remito.numeroComprobante].filter(Boolean).join(' ')}
-            {remito.totalComprobante ? ` · Total ${pesos(Number(remito.totalComprobante))}` : ''}
-            {esLista ? ' · El stock no se toca: solo precios.' : ''}
-          </div>
-        </div>
-        <div className="cr-cabecera-botones">
-          {archivos.find(a => a.url) && (
-            <a className="cr-btn" href={archivos.find(a => a.url).url} target="_blank" rel="noreferrer">Ver la foto</a>
-          )}
-          <button type="button" className="cr-btn" onClick={descartar} disabled={busy}><Trash2 size={16} aria-hidden="true" /> Descartar</button>
-        </div>
-      </header>
-
-      <Aviso error={error} mensaje={mensaje} />
-
-      {!esLista && (
+  const camposComprobante = (
         <div className="cr-caja cr-comprobante">
           <label>Proveedor
             <select value={datos.proveedorId} onChange={e => setDatos(d => ({ ...d, proveedorId: e.target.value }))}>
@@ -540,7 +546,68 @@ export default function CargaRapidaFactura({ proveedores = [], onIngresado }) {
             <p className="cr-alerta"><AlertTriangle size={16} aria-hidden="true" /> Este comprobante parece ya cargado antes. Revisá antes de confirmar.</p>
           )}
         </div>
-      )}
+  );
+  // Un producto por renglón, como los toma itemsLista. Sin cambio de precio: solo se guarda el costo nuevo.
+  const filasPrecios = esLista ? itemsLista(remito, filas, precios, redondeo.direccion).map(item => {
+    const i = remito.detalles.findIndex(d => d.id === item.detalleId);
+    const cambian = precios[i].presentaciones.filter(p => p.cambia);
+    return { id: item.productoId, nombre: filas[i].producto.nombre, precios: cambian.map(p => ({ id: p.id, nombre: p.nombre, antes: p.actual, ahora: p.precio })), nota: cambian.length ? '' : 'El precio de venta no cambia: solo se guarda el costo nuevo.' };
+  }) : [];
+  const listaPrecios = <ListaPrecios filas={filasPrecios} busy={busy} error={error} onVolver={facil ? descartar : () => setViendoPrecios(false)} onAplicar={confirmar} />;
+
+  if (viendoPrecios && !motivoBloqueo) return <section className="cr">{listaPrecios}</section>;
+
+  if (facil) {
+    return (
+      <section className="cr">
+        <Aviso error={esLista ? '' : error} mensaje={mensaje} />
+        {faltaCompra
+          ? <PreguntaCompra renglon={compraDudosa[0]} cantidadRenglones={compraDudosa.length} compra={compra} busy={busy} onElegir={setCompra} />
+          : <RemitoFacil
+              filas={filas} precios={precios} esLista={esLista} busy={busy} productos={remito.productos || []}
+              onDecidir={decidir} onDeshacer={deshacer} onVincular={vincular}
+              onElegirProducto={(f, p) => {
+                const activas = (p.presentaciones || []).filter(pr => pr.activo !== false);
+                vincular(f, p, sugerirPresentacion(p, interpretarRenglon(remito.detalles.find(d => d.id === f.id))).presentacion || activas.find(pr => pr.requiereCerrado) || activas[0]);
+              }}
+              final={esLista ? listaPrecios : (
+                <section className="mf-tarjeta">
+                  <h2>Ya revisaste todo</h2>
+                  <p>Falta decir de quién es la factura. Todavía no se sumó nada al stock.</p>
+                  {camposComprobante}
+                  {motivoBloqueo && <p className="mf-aviso">{motivoBloqueo}.</p>}
+                  <button type="button" className="mf-btn mf-btn-principal" disabled={busy || !!motivoBloqueo} onClick={() => confirmar()}><CheckCircle2 size={26} aria-hidden="true" /> {busy ? 'Guardando…' : 'Terminar y sumar al stock'}</button>
+                </section>
+              )}
+            />}
+        <button type="button" className="mf-btn" onClick={descartar} disabled={busy}><Trash2 size={24} aria-hidden="true" /> Descartar todo y empezar de nuevo</button>
+      </section>
+    );
+  }
+
+  return (
+    <section className={`cr cr-revision${esLista ? ' cr-precios-solo' : ''}`}>
+      <header className="cr-cabecera">
+        <div>
+          <div className="cr-sobre">{esLista ? 'Lista de precios · comparada con tus precios' : 'Factura o remito'}</div>
+          <h2 className="cr-titulo">{titulo}</h2>
+          <div className="cr-sub">
+            {[remito.tipoComprobante, remito.numeroComprobante].filter(Boolean).join(' ')}
+            {remito.totalComprobante ? ` · Total ${pesos(Number(remito.totalComprobante))}` : ''}
+            {esLista ? ' · El stock no se toca: solo precios.' : ''}
+          </div>
+        </div>
+        <div className="cr-cabecera-botones">
+          {archivos.find(a => a.url) && (
+            <a className="cr-btn" href={archivos.find(a => a.url).url} target="_blank" rel="noreferrer">Ver la foto</a>
+          )}
+          <button type="button" className="cr-btn" onClick={descartar} disabled={busy}><Trash2 size={16} aria-hidden="true" /> Descartar</button>
+        </div>
+      </header>
+
+      <Aviso error={error} mensaje={mensaje} />
+
+      {!esLista && camposComprobante}
 
       {/* Cuántos renglones tiene el archivo y cuántos se leyeron (Excel): nunca se pierde uno en silencio. */}
       {datosDoc.lectura?.renglones > 0 && datosDoc.lectura.leidos >= datosDoc.lectura.renglones && (
@@ -751,7 +818,7 @@ export default function CargaRapidaFactura({ proveedores = [], onIngresado }) {
               ? <span>Se actualizan <strong>{res.preciosCambian} precios</strong> de <strong>{res.actualizan} productos</strong> · el stock no se toca</span>
               : <span>Stock de <strong>{incluidos} productos</strong>{res.nuevos ? <> (<strong>{res.nuevos} {res.nuevos === 1 ? 'nuevo' : 'nuevos'}</strong>)</> : null} · <strong>{res.preciosCambian} precios</strong> nuevos</span>}
         </div>
-        <button type="button" className="cr-btn cr-btn-primario cr-btn-grande" onClick={confirmar} disabled={busy || !!motivoBloqueo}>
+        <button type="button" className="cr-btn cr-btn-primario cr-btn-grande" onClick={() => (esLista ? setViendoPrecios(true) : confirmar())} disabled={busy || !!motivoBloqueo}>
           {busy ? 'Guardando…' : esLista ? 'Actualizar precios' : 'Confirmar todo'}
         </button>
       </footer>

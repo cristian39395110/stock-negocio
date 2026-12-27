@@ -43,6 +43,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/superadmin", superadminRoutes);
 app.use("/api/promotor", require("./routes/promotorRoutes"));
 app.use("/api/usuarios", usuarioRoutes);
+app.use("/api/autorizaciones", require("./routes/autorizacionRoutes"));
 app.use("/api/productos", productoRoutes);
 app.use('/api/remitos-ia',require('./routes/remitoIARoutes'));
 app.use("/api/precios", precioRoutes);

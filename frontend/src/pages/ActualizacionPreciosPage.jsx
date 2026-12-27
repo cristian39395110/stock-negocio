@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Search, Tag, Truck } from 'lucide-react';
+import ListaPrecios from '../components/ListaPrecios';
+import { AlertTriangle, Search, Tag, Truck } from 'lucide-react';
 import { apiFetch } from '../services/api';
 import { useResource, Aviso, money } from '../components/ComercioUI';
 import '../styles/precios.css';
@@ -125,13 +126,23 @@ export const ActualizacionPreciosPage = () => {
     }
   }
 
-  async function aplicar() {
+  // ids: los que quedaron marcados en la lista. Si se sacó alguno se vuelve a calcular solo con esos:
+  // el servidor aplica exactamente lo que se simuló (tokenVistaPrevia).
+  async function aplicar(ids) {
     if (!confirmacion) return;
     setCargando(true); setError('');
     try {
+      let { cuerpo, token } = confirmacion;
+      if (ids.length !== confirmacion.vista.length) {
+        cuerpo = { ...cuerpo, alcance: 'seleccion', productoIds: ids };
+        const nueva = await apiFetch('/precios/actualizacion-masiva/simular', { method: 'POST', body: JSON.stringify(cuerpo) });
+        const precios = v => JSON.stringify(v.map(p => [p.id, p.precioActual, p.nuevoPrecio, p.presentaciones.map(x => [x.id, x.precioActual, x.nuevoPrecio])]).sort((a, b) => a[0] - b[0]));
+        if (precios(nueva.vistaPrevia) !== precios(confirmacion.vista.filter(p => ids.includes(p.id)))) throw new Error('Algún precio cambió mientras mirabas la lista. Volvé a calcular.');
+        token = nueva.tokenVistaPrevia;
+      }
       const res = await apiFetch('/precios/actualizacion-masiva/aplicar', {
         method: 'POST',
-        body: JSON.stringify({ ...confirmacion.cuerpo, tokenVistaPrevia: confirmacion.token })
+        body: JSON.stringify({ ...cuerpo, tokenVistaPrevia: token })
       });
       setMensaje(res.mensaje || 'Precios actualizados.');
       setConfirmacion(null);
@@ -149,9 +160,12 @@ export const ActualizacionPreciosPage = () => {
 
   const listaProveedores = proveedores.data?.proveedores || [];
   const nombreProveedor = listaProveedores.find(p => String(p.id) === String(proveedorId))?.nombre || '';
-  const presentacionesConfirmar = confirmacion
-    ? confirmacion.vista.reduce((n, p) => n + p.presentaciones.filter(x => x.nuevoPrecio !== x.precioActual).length, 0)
-    : 0;
+  // Solo los que cambian: "Antes" y "Ahora" de cada presentación.
+  const filasConfirmar = (confirmacion?.vista || []).map(p => ({
+    id: p.id, nombre: p.nombre,
+    precios: (p.presentaciones.length ? p.presentaciones : [{ id: 'base', nombre: p.unidadBase || 'Precio', precioActual: p.precioActual, nuevoPrecio: p.nuevoPrecio }])
+      .filter(x => x.nuevoPrecio !== x.precioActual).map(x => ({ id: x.id, nombre: x.nombre, antes: x.precioActual, ahora: x.nuevoPrecio }))
+  })).filter(f => f.precios.length);
 
   return (
     <div className="precios">
@@ -312,17 +326,8 @@ export const ActualizacionPreciosPage = () => {
       {confirmacion && (
         <div className="precios-modal" role="dialog" aria-modal="true" aria-label="Confirmar precios">
           <div className="precios-modal-caja">
-            <h3><CheckCircle2 size={20} /> Confirmar nuevos precios</h3>
-            <p>Se van a actualizar <b>{presentacionesConfirmar}</b> precios en <b>{confirmacion.vista.length}</b> producto{confirmacion.vista.length === 1 ? '' : 's'} de <b>{nombreProveedor}</b>.</p>
-            <ul>
-              <li>{OPERACIONES.find(o => o[0] === operacion)[1]}: <b>{textoPorcentaje}</b></li>
-              <li>Redondeo: {REDONDEOS.find(r => r[0] === redondeoTipo)[1]}{redondeoTipo !== 'sin_redondeo' ? ` hacia ${redondeoDireccion === 'cercano' ? 'el más cercano' : redondeoDireccion}` : ''}</li>
-              <li>Queda registrado en el historial de precios.</li>
-            </ul>
-            <div className="precios-modal-acciones">
-              <button type="button" className="btn btn-secondary" disabled={cargando} onClick={() => setConfirmacion(null)}>Cancelar</button>
-              <button type="button" className="btn btn-primary" disabled={cargando} onClick={aplicar}>{cargando ? 'Actualizando…' : 'Sí, actualizar precios'}</button>
-            </div>
+            <p>{nombreProveedor} · {OPERACIONES.find(o => o[0] === operacion)[1]}: <b>{textoPorcentaje}</b> · Redondeo: {REDONDEOS.find(r => r[0] === redondeoTipo)[1]}</p>
+            <ListaPrecios filas={filasConfirmar} busy={cargando} onVolver={() => setConfirmacion(null)} onAplicar={aplicar} />
           </div>
         </div>
       )}

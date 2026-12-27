@@ -116,7 +116,7 @@ const tenants=[];let browser,server;const logging=db.options.logging;
   await page.getByRole('button',{name:'Agregar Venta líquido - 500 ml',exact:true}).click();
   await page.getByLabel('Buscar por nombre',{exact:true}).fill('Venta kilos');await page.getByRole('button',{name:'Agregar Venta kilos - kg',exact:true}).click();
   await page.getByLabel('Cantidad de Venta kilos kg',{exact:true}).fill('0.25');
-  await page.getByRole('button',{name:'Débito',exact:true}).click();await page.getByLabel('Descuento adicional autorizado',{exact:true}).fill('10');
+  await page.getByRole('button',{name:'Débito',exact:true}).click();await page.getByLabel('Descuento',{exact:true}).fill('10');
   await expect(page.locator('.sale-total')).toContainText('1.385,00');
   const confirmar=page.getByRole('button',{name:'Confirmar venta',exact:true});await expect(confirmar).toBeEnabled();
   res=page.waitForResponse(r=>r.url().endsWith('/api/ventas')&&r.request().method()==='POST');
@@ -156,7 +156,7 @@ const tenants=[];let browser,server;const logging=db.options.logging;
   await expect(paginaVendedor.getByRole('columnheader',{name:'Costo',exact:true})).toHaveCount(0);
   await expect(paginaVendedor.getByRole('button',{name:'+ Nuevo producto',exact:true})).toHaveCount(0);
   await paginaVendedor.goto(base+'/ventas');await expect(paginaVendedor.getByRole('heading',{name:'Venta en Caja',exact:true})).toBeVisible();
-  await expect(paginaVendedor.getByLabel('Descuento adicional autorizado',{exact:true})).toHaveCount(0);await contextoVendedor.close();
+  await expect(paginaVendedor.getByLabel('Descuento',{exact:true})).toHaveCount(0);await contextoVendedor.close();
   console.log('OK ventas: selección compacta, USB, cámara, unidades/kilos/litros/bolsas/bidones, promociones, descuento y débito; doble clic y reintentos no duplican ventas ni movimientos; concurrencia y aislamiento.');
 
   await page.goto(base+'/productos');await page.getByLabel('Buscar producto',{exact:true}).fill('Venta unidad');

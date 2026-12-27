@@ -7,3 +7,4 @@ aplicarFacturacion.js
 aplicarPromotores.js
 aplicarCatalogoReferencia.js
 aplicarCatalogoSugerencias.js
+aplicarModoFacil.js

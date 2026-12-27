@@ -65,7 +65,8 @@ async function preparar(page, rol = 'dueño') {
       if (url.searchParams.get('estado')) lista = lista.filter(v => v.estado === url.searchParams.get('estado'));
       const porPagina = Number(url.searchParams.get('porPagina') || 100), pagina = Number(url.searchParams.get('pagina') || 1);
       Object.assign(data, { ventas: lista.slice((pagina - 1) * porPagina, pagina * porPagina), totalRegistros: lista.length, pagina, paginas: Math.max(1, Math.ceil(lista.length / porPagina)) });
-    } else if (path === '/api/usuarios') data.usuarios = [{ id: 1, nombre: 'Yo' }, { id: 2, nombre: 'Otro' }];
+    } else if (path === '/api/autorizaciones') data = { ok: true, permiso: 'permiso-firmado', autorizadoPor: 'Dueña' };
+    else if (path === '/api/usuarios') data.usuarios = [{ id: 1, nombre: 'Yo' }, { id: 2, nombre: 'Otro' }];
     else if (/^\/api\/ventas\/\d+\/anular$/.test(path)) {
       const id = Number(path.split('/')[3]), body = req.postDataJSON();
       anulaciones.push({ id, ...body });
@@ -224,8 +225,14 @@ test('controles anteriores intactos y vendedor sin precio manual', async ({ page
   const cantidad = page.getByLabel('Cantidad de Agro Can Perro Adulto 1 kilo', { exact: true });
   await expect(cantidad).toHaveValue('1');
   await cantidad.fill('0.25');
-  await expect(page.getByRole('button', { name: /Modificar precio/ })).toHaveCount(0);
-  await expect(page.getByLabel('Descuento adicional autorizado', { exact: true })).toHaveCount(0);
+  // Puede pedir otro precio, pero sin la clave del dueño no se aplica.
+  await page.getByRole('button', { name: /Modificar precio/ }).click();
+  await page.getByLabel(/^Precio de la línea/).fill('1');
+  await page.getByRole('button', { name: 'Aplicar precio' }).click();
+  await expect(page.getByText('El dueño escribe su clave')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar', exact: true }).last().click();
+  await expect(page.locator('.vc-manual')).toHaveCount(0);
+  await expect(page.getByLabel('Descuento', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Débito', exact: true }).click();
   await page.getByRole('button', { name: 'Confirmar venta', exact: true }).click();
   await expect(page.getByRole('status').getByText('Venta aprobada', { exact: true })).toBeVisible();
@@ -321,7 +328,7 @@ test('dueño: historial en pestaña, detalle con gramos y precio modificado, anu
   expect(errores).toEqual([]);
 });
 
-test('vendedor: ve solo sus ventas y anula las propias', async ({ page }) => {
+test('vendedor: ve solo sus ventas y anula las propias con la clave del dueño', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const { errores, anulaciones } = await preparar(page, 'vendedor');
   await page.getByRole('tab', { name: /Historial/ }).click();
@@ -332,11 +339,14 @@ test('vendedor: ve solo sus ventas y anula las propias', async ({ page }) => {
   await page.getByRole('button', { name: 'Venta 42' }).click();
   const d42 = page.getByRole('dialog', { name: 'Detalle de la venta 42' });
   await d42.getByRole('button', { name: /Anular \/ devolver/ }).click();
-  await expect(d42).toContainText('El dueño verá que la anulaste vos.');
+  await expect(d42).toContainText('Hace falta la clave del dueño, y queda anotado que la pediste vos.');
   await d42.getByLabel('Motivo de la anulación').fill('Cobré mal');
   await d42.getByRole('button', { name: 'Confirmar anulación' }).click();
+  expect(anulaciones).toEqual([]);
+  await page.getByLabel('Clave del dueño', { exact: true }).last().fill('la-clave');
+  await page.getByRole('button', { name: 'Autorizar' }).click();
   await expect(d42).toContainText('Anulada por vendedor');
-  expect(anulaciones[0]).toMatchObject({ id: 42, motivo: 'Cobré mal' });
+  expect(anulaciones[0]).toMatchObject({ id: 42, motivo: 'Cobré mal', permisos: ['permiso-firmado'] });
   expect(errores).toEqual([]);
 });
 

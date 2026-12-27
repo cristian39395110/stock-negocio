@@ -1,6 +1,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, ArrowLeftRight, Banknote, Box, Calendar, CheckCircle2, Clock, Coins, CreditCard, History, LayoutGrid, List, Lock, LockOpen,
   Maximize2, MessageCircle, Minimize2, Minus, MoreHorizontal, NotebookPen, Pencil, Plus, Printer, Receipt, Scale, ScanLine, ShoppingCart, Smartphone,
@@ -37,11 +37,14 @@ import ImagenProducto from '../components/ImagenProducto';
 import PagoEfectivo, { VueltoEfectivo } from '../components/PagoEfectivo';
 import { cajaVieja, useCajaActual } from '../services/cajaActual';
 import { calcularVuelto } from '../services/vuelto';
+import { pesos } from '../services/mensajesFaciles';
 import { enlaceWhatsApp, imprimirTicket, textoLinea } from '../services/ticketVenta';
 import { datosTransferencia, estadoMercadoPago } from '../services/cobros';
 import { etiquetaUnidad, formatoCantidad, porImporte, precioLinea, sumarCantidades } from '../services/ventaFraccionada';
 import { configBalanza, esPlu, leerEtiqueta } from '../services/balanza';
 import ConfigBalanza from '../components/ConfigBalanza';
+import ClaveDueno from '../components/ClaveDueno';
+import VentaFacil from '../components/facil/VentaFacil';
 import { useFacturacion } from '../services/facturacion';
 // La ventana de factura (con el generador de QR) se descarga recién cuando se usa: no agranda la app.
 const FacturarVenta = React.lazy(() => import('../components/FacturarVenta'));
@@ -60,6 +63,8 @@ const MEDIOS = [
 
 const ERROR_STOCK = /^Stock insuficiente/;
 const SIN_PAGO = { texto: '', justo: false };
+// Modo fácil: lo que se estaba vendiendo se conserva al ir a otra pantalla y volver (solo en memoria).
+let ventaEnCurso = null;
 
 /**
  * Muestra un renglón moviendo solo las listas que lo contienen (el carrito), nunca la página.
@@ -78,14 +83,21 @@ function mostrarDentroDelCarrito(el) {
 }
 
 export default function VentasComercioPage() {
-  const { usuario, esDueno, esSuperadmin } = useAuth();
-  const puedeModificarPrecio = esDueno || esSuperadmin;
+  const { usuario, esDueno, esSuperadmin, modoFacil } = useAuth();
+  // El vendedor también puede, pero con la clave del dueño (ver pedirClave).
+  const conClave = !(esDueno || esSuperadmin);
+  const [parametros] = useSearchParams();
+  const guardada = modoFacil && ventaEnCurso?.usuarioId === usuario?.id ? ventaEnCurso : null;
+  const [paso, setPaso] = useState('elegir');
+  const [pedirClave, setPedirClave] = useState(null);
+  const [permisoDescuento, setPermisoDescuento] = useState(guardada?.permisoDescuento || null);
+  const [descuentoPedido, setDescuentoPedido] = useState('');
   const catalogo = useResource('/productos');
   // El historial se recarga al cambiar esta versión (después de vender o sincronizar).
   const [versionHistorial, setVersionHistorial] = useState(0);
   const hayFaltantesRef = useRef(false);
   const history = { load: async () => setVersionHistorial(v => v + 1) };
-  const [pestana, setPestana] = useState('vender');
+  const [pestana, setPestana] = useState(parametros.get('ver') === 'hechas' ? 'historial' : 'vender');
   // Factura electrónica: si está activa, el aviso de venta aprobada ofrece "Facturar".
   const facturacion = useFacturacion();
   const [facturando, setFacturando] = useState(null);
@@ -94,13 +106,13 @@ export default function VentasComercioPage() {
   const [mostrarUltimas, setMostrarUltimas] = useState(false);
 
   const [q, setQ] = useState('');
-  const [cart, setCart] = useState([]);
-  const [medio, setMedio] = useState('efectivo');
-  const [descuento, setDescuento] = useState('0');
+  const [cart, setCart] = useState(guardada?.cart || []);
+  const [medio, setMedio] = useState(guardada?.medio || 'efectivo');
+  const [descuento, setDescuento] = useState(guardada?.descuento || '0');
   // Pago mixto: el vendedor carga el efectivo; el resto va por transferencia.
   const [efectivoMixto, setEfectivoMixto] = useState('');
   // Fiado: cliente elegido (con su deuda de hoy). versionFiados recarga la lista después de fiar.
-  const [clienteFiado, setClienteFiado] = useState(null);
+  const [clienteFiado, setClienteFiado] = useState(guardada?.clienteFiado || null);
   const [versionFiados, setVersionFiados] = useState(0);
   // El vendedor o el dueño autorizó fiar aunque pase el tope (o, sin internet, con el plazo vencido).
   const [autorizoFiado, setAutorizoFiado] = useState(false);
@@ -118,7 +130,14 @@ export default function VentasComercioPage() {
     setAutorizoFiado(false);
     setPagoEfectivo(SIN_PAGO);
     setMedio(m => (m === 'fiado' ? 'efectivo' : m));
+    setPaso('elegir');
+    setPermisoDescuento(null);
+    setDescuentoPedido('');
+    if (conClave) setDescuento('0');
   }, [cart.length]);
+  useEffect(() => {
+    ventaEnCurso = modoFacil && cart.length ? { usuarioId: usuario?.id, cart, medio, descuento, permisoDescuento, clienteFiado } : null;
+  }, [modoFacil, usuario?.id, cart, medio, descuento, permisoDescuento, clienteFiado]);
   function elegirClienteFiado(c) {
     if (!c || c.id !== clienteFiado?.id) setAutorizoFiado(false);
     setClienteFiado(c);
@@ -257,6 +276,13 @@ export default function VentasComercioPage() {
     ...(medio === 'fiado' && clienteFiado ? { clienteCuentaId: clienteFiado.id, ...(autorizoFiado ? { autorizarExceso: true } : {}) } : {})
   };
 
+  // Permisos del dueño (vendedor): valen para ese precio o ese descuento, 15 minutos y una sola vez.
+  const permisos = [...cart.filter(i => i.precioManual && i.permiso).map(i => i.permiso), ...(Number(descuento) > 0 && permisoDescuento ? [permisoDescuento.permiso] : [])];
+  if (permisos.length) body.permisos = permisos;
+  // Sin internet el servidor no puede comprobar la clave del dueño.
+  const bloqueoSinClave = !online && conClave && (cart.some(i => i.precioManual) || Number(descuento) > 0)
+    ? 'Sin internet no se puede cobrar un precio cambiado ni un descuento. Volvé al precio normal o esperá la conexión.' : '';
+
   const signature = JSON.stringify(body);
 
   useEffect(() => {
@@ -333,26 +359,26 @@ export default function VentasComercioPage() {
         ? Number(match.cantidad) + 1
         : sumarCantidades(match.cantidad, cantidad) ?? Number(match.cantidad) + Number(cantidad);
       // Cambiar la cantidad invalida un precio manual anterior.
-      return rows.map(r => r === match ? { ...r, cantidad: nueva, precioManual: null } : r);
+      return rows.map(r => r === match ? { ...r, cantidad: nueva, precioManual: null, permiso: null, autorizo: null } : r);
     });
   }
 
   function cambiarCantidad(index, valor) {
-    setCart(rows => rows.map((r, j) => j === index ? { ...r, cantidad: valor, precioManual: null } : r));
+    setCart(rows => rows.map((r, j) => j === index ? { ...r, cantidad: valor, precioManual: null, permiso: null, autorizo: null } : r));
   }
 
   function pasoCantidad(index, delta) {
     setCart(rows => rows.map((r, j) => {
       if (j !== index) return r;
       const siguiente = Math.max(1, Math.round(Number(r.cantidad || 0)) + delta);
-      return { ...r, cantidad: siguiente, precioManual: null };
+      return { ...r, cantidad: siguiente, precioManual: null, permiso: null, autorizo: null };
     }));
   }
 
   function aplicarFraccion(cantidad) {
     if (!fraccion) return;
     if (fraccion.index !== undefined) {
-      setCart(rows => rows.map((r, j) => j === fraccion.index ? { ...r, cantidad, precioManual: null } : r));
+      setCart(rows => rows.map((r, j) => j === fraccion.index ? { ...r, cantidad, precioManual: null, permiso: null, autorizo: null } : r));
     } else {
       add(fraccion.producto, fraccion.presentacion, cantidad);
       if (modoCaja) setQ('');
@@ -368,10 +394,33 @@ export default function VentasComercioPage() {
       setError('El precio de la línea debe ser mayor que cero.');
       return;
     }
-    setCart(rows => rows.map((r, j) => j === precioEditado.index ? { ...r, precioManual: valor || null } : r));
-    setPrecioEditado(null);
-    setError('');
+    const { index } = precioEditado, linea = cart[index];
+    const poner = (extra = {}) => {
+      setCart(rows => rows.map((r, j) => j === index ? { ...r, permiso: null, autorizo: null, precioManual: valor || null, ...extra } : r));
+      setPrecioEditado(null);
+      setError('');
+    };
+    if (!valor || !conClave) { poner(); return; }
+    setPedirClave({
+      titulo: `Cobrar ${pesos(valor)}`,
+      detalle: `${formatoNumero(linea.cantidad)} × ${nombreProducto(linea.producto)}. Precio normal: ${pesos(precioLinea(linea.presentacion.precioVenta, linea.cantidad))}.`,
+      accion: 'precio_venta',
+      datos: { productoId: linea.producto.id, presentacionId: linea.presentacion.id, cantidad: String(linea.cantidad), precio: valor },
+      onAutorizado: ({ permiso, autorizadoPor }) => { poner({ permiso, autorizo: autorizadoPor }); setPedirClave(null); }
+    });
   }
+
+  function aplicarDescuento() {
+    const valor = String(descuentoPedido).trim().replace(',', '.');
+    if (!(Number(valor) > 0)) { setErrorCobro('El descuento tiene que ser mayor que cero.'); return; }
+    setErrorCobro('');
+    if (!conClave) { setDescuento(valor); return; }
+    setPedirClave({
+      titulo: `Descuento de ${pesos(valor)}`, detalle: 'Se descuenta del total de esta venta.', accion: 'descuento', datos: { importe: valor },
+      onAutorizado: ({ permiso, autorizadoPor }) => { setPermisoDescuento({ permiso, por: autorizadoPor }); setDescuento(valor); setPedirClave(null); }
+    });
+  }
+  function quitarDescuento() { setDescuento('0'); setDescuentoPedido(''); setPermisoDescuento(null); }
 
   // Stock que ya ocupan otras líneas del carrito para el mismo producto.
   function reservado(productoId, excepto) {
@@ -486,6 +535,7 @@ export default function VentasComercioPage() {
   function cobrarDesdeEscaneo() {
     setEscaneoMovil(false);
     setError('');
+    if (modoFacil) { setPaso(hayFaltantesRef.current ? 'elegir' : 'pagar'); return; }
     // Al cerrar el modo escaneo, se baja hasta el medio de pago y "Confirmar venta".
     setTimeout(() => document.getElementById('vc-carrito')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
   }
@@ -720,6 +770,7 @@ export default function VentasComercioPage() {
   const puedeConfirmar =
     !busy &&
     !cajaCerrada &&
+    !bloqueoSinClave &&
     cart.length > 0 &&
     !(online && hayFaltantes) &&
     (medio !== 'efectivo' || resultadoEfectivo.alcanza) &&
@@ -739,7 +790,7 @@ export default function VentasComercioPage() {
     if (medio === 'mercado_pago' && online && mpCobros.vinculado) { setCobro({ tipo: 'mercado_pago', monto: total }); return; }
     sell();
   }
-  confirmarRef.current = () => { if (puedeConfirmar) iniciarCobro(); };
+  confirmarRef.current = () => { if (puedeConfirmar && !pedirClave && (!modoFacil || paso === 'confirmar')) iniciarCobro(); };
   useEffect(() => {
     const tecla = e => {
       if (e.key === 'F12') {
@@ -753,7 +804,7 @@ export default function VentasComercioPage() {
 
   // Lector USB activo en toda la pestaña Vender: no hace falta hacer clic en ningún campo.
   // Con la ventana de cobro abierta el lector no agrega productos (no cambia el total a mitad del pago).
-  useLectorCodigo(scan, pestana === 'vender' && !cobro);
+  useLectorCodigo(scan, pestana === 'vender' && !cobro && !pedirClave);
 
   // El carrito ocupa solo el espacio visible debajo de su borde superior:
   // así "Confirmar venta" nunca queda fuera de la pantalla, haya avisos arriba o no.
@@ -785,7 +836,7 @@ export default function VentasComercioPage() {
     return () => observador.disconnect();
   }, [pestana, modoCaja]);
 
-  // Impacto en inventario por producto (unidad base).
+  // Lo que queda de cada producto (unidad base).
   const impacto = [];
   for (const i of cart) {
     const base = Number(i.cantidad || 0) * Number(i.presentacion.factor || 1);
@@ -982,7 +1033,7 @@ export default function VentasComercioPage() {
                   : modoCaja ? i.presentacion.nombre : `${money(i.presentacion.precioVenta)} c/u · ${i.presentacion.nombre}`}
               </small>
               {detail?.promocion && <small className="success vc-linea-promo">🏷 {detail.promocion}</small>}
-              {i.precioManual && <small className="vc-manual">Precio modificado (lista {money(detail?.totalLista ?? precioLinea(i.presentacion.precioVenta, i.cantidad))})</small>}
+              {i.precioManual && <small className="vc-manual">Precio modificado (lista {money(detail?.totalLista ?? precioLinea(i.presentacion.precioVenta, i.cantidad))}){i.autorizo ? ` · autorizó ${i.autorizo}` : ''}</small>}
             </div>
 
             <div className="vc-linea-cantidad">
@@ -1042,12 +1093,12 @@ export default function VentasComercioPage() {
                   <strong>{money(total)}</strong>
                 </>
               )}
-              {puedeModificarPrecio && !editandoPrecio && (
+              {!editandoPrecio && (
                 <button
                   type="button"
                   className="vc-icono"
                   aria-label={`Modificar precio de ${nombreProducto(i.producto)}`}
-                  title="Cobrar otro precio en esta venta (no cambia el catálogo)"
+                  title={conClave ? 'Cobrar otro precio en esta venta (pide la clave del dueño)' : 'Cobrar otro precio en esta venta (no cambia el catálogo)'}
                   onClick={() => setPrecioEditado({ index, valor: i.precioManual || String(total ?? '') })}
                 >
                   <Pencil size={13} />
@@ -1059,7 +1110,7 @@ export default function VentasComercioPage() {
                   className="vc-icono"
                   aria-label={`Quitar precio modificado de ${nombreProducto(i.producto)}`}
                   title="Volver al precio de lista"
-                  onClick={() => setCart(rows => rows.map((r, j) => j === index ? { ...r, precioManual: null } : r))}
+                  onClick={() => setCart(rows => rows.map((r, j) => j === index ? { ...r, precioManual: null, permiso: null, autorizo: null } : r))}
                 >
                   <X size={13} />
                 </button>
@@ -1090,6 +1141,15 @@ export default function VentasComercioPage() {
     </div>
   );
 
+  // Descuento con importe y botón: el vendedor siempre (pide la clave) y el dueño en el modo fácil.
+  const descuentoConClave = (
+    <details className="vc-descuento-clave" open={Number(descuento) > 0 || undefined}>
+      <summary>{Number(descuento) > 0 ? `Descuento de ${pesos(descuento)}${permisoDescuento ? ` · autorizó ${permisoDescuento.por}` : ''}` : `Hacer un descuento${conClave ? ' (con la clave del dueño)' : ''}`}</summary>
+      {Number(descuento) > 0
+        ? <button type="button" className="btn btn-secondary" onClick={quitarDescuento}>Quitar el descuento</button>
+        : <span><input aria-label="Importe del descuento" inputMode="decimal" placeholder="$" value={descuentoPedido} onChange={e => setDescuentoPedido(e.target.value)} /><button type="button" className="btn btn-secondary" onClick={aplicarDescuento}>Aplicar descuento</button></span>}
+    </details>
+  );
   const faltantes = impacto.filter(x => Number(x.producto.stock || 0) - x.base < 0).length;
 
   const resumenCobro = (
@@ -1123,7 +1183,7 @@ export default function VentasComercioPage() {
       {impacto.length > 0 && (
         <details className="vc-impacto">
           <summary>
-            <Box size={16} aria-hidden="true" /> Impacto en inventario
+            <Box size={16} aria-hidden="true" /> Lo que queda
             {faltantes > 0 && <b className="vc-impacto-falta"> · {faltantes} sin stock suficiente</b>}
           </summary>
           <div>
@@ -1148,7 +1208,7 @@ export default function VentasComercioPage() {
         </div>
         {esDueno && (
           <label className="vc-descuento">
-            Descuento adicional autorizado
+            Descuento
             <input
               type="number"
               min="0"
@@ -1158,6 +1218,7 @@ export default function VentasComercioPage() {
             />
           </label>
         )}
+        {conClave && cart.length > 0 && descuentoConClave}
       </div>
 
       <div className="vc-medios">
@@ -1221,6 +1282,7 @@ export default function VentasComercioPage() {
             />
           </React.Suspense>
         )}
+        {bloqueoSinClave && <p className="vc-error-cobro" role="alert">{bloqueoSinClave}</p>}
         {errorCobro && <p className="vc-error-cobro" role="alert">{errorCobro}</p>}
         {/* Pago mixto dentro del pie fijo: siempre a la vista junto al total. */}
         {medio === 'mixto' && (
@@ -1288,6 +1350,114 @@ export default function VentasComercioPage() {
     </>
   );
 
+
+  // Ventanas que se abren encima, iguales en los dos modos.
+  const ventanas = (
+    <>
+      {cobro && (
+        <CobroVenta
+          tipo={cobro.tipo}
+          monto={cobro.monto}
+          datos={datosCobro}
+          mp={mpCobros}
+          online={online}
+          esDueno={esDueno || esSuperadmin}
+          onAprobado={() => { setCobro(null); sell(); }}
+          onCancelar={() => setCobro(null)}
+        />
+      )}
+
+      {fraccion && (
+        <VentaFraccionada
+          producto={fraccion.producto}
+          presentacion={fraccion.presentacion}
+          disponible={Math.max(0, Number(fraccion.producto.stock || 0) - reservado(fraccion.producto.id, fraccion.index))}
+          cantidadInicial={fraccion.index !== undefined ? cart[fraccion.index]?.cantidad : undefined}
+          onConfirmar={aplicarFraccion}
+          onCerrar={() => setFraccion(null)}
+        />
+      )}
+
+      {escaneoMovil && !cobro && (
+        <EscaneoCelular
+          cart={cart}
+          ultimoIndex={ultimo ? cart.findIndex(r => r.producto.id === ultimo.producto.id && r.presentacion.id === ultimo.presentacion.id) : -1}
+          error={errorVisible || (hayFaltantes ? `No alcanza el stock de ${cart.filter((_, j) => faltantesLinea[j]).map(r => nombreProducto(r.producto)).join(', ')}.` : '')}
+          total={Number(quote?.total ?? provisional)}
+          totalLinea={totalLinea}
+          onCodigo={escanearCelular}
+          onSumar={index => pasoCantidad(index, 1)}
+          onRestar={index => pasoCantidad(index, -1)}
+          onQuitar={index => { setCart(rows => rows.filter((_, j) => j !== index)); setUltimo(null); }}
+          onCobrar={cobrarDesdeEscaneo}
+          onCerrar={() => { setEscaneoMovil(false); setError(''); }}
+        />
+      )}
+      {pedirClave && <ClaveDueno {...pedirClave} onCerrar={() => setPedirClave(null)} />}
+    </>
+  );
+
+  if (modoFacil) {
+    if (pestana === 'historial') {
+      return (
+        <div className="mf-pagina">
+          <h1>Ventas hechas</h1>
+          <button type="button" className="mf-btn" onClick={() => setPestana('vender')}><ShoppingCart size={26} aria-hidden="true" /> Volver a vender</button>
+          <HistorialVentas
+            usuario={usuario}
+            esDueno={esDueno || esSuperadmin}
+            productos={products}
+            version={versionHistorial}
+            ventaInicial={ventaAbrir}
+            onAnulada={async () => { await catalogo.load(); }}
+          />
+        </div>
+      );
+    }
+    return (
+      <>
+        <VentaFacil v={{
+          cart, paso, setPaso, medio, setMedio, medios: MEDIOS, iconoMedio, total: Number(quote?.total ?? provisional), totalCentavos, confirmacion, nuevaVenta,
+          faltantesLinea, errorVisible: errorVisible || catalogo.error, errorCobro, cajaCerrada, online, busy, bloqueoSinClave,
+          calculando: quoting || quote?.signature !== signature,
+          q, setQ, enterBusqueda, buscadorRef, visible, add, abrirCamara: abrirEscaneoMovil, fraccionar: (producto, presentacion) => setFraccion({ producto, presentacion }),
+          pasoCantidad, cambiarCantidad, quitar: index => setCart(rows => rows.filter((_, j) => j !== index)),
+          editarPeso: index => setFraccion({ producto: cart[index].producto, presentacion: cart[index].presentacion, index }),
+          totalDe: i => quote?.detalles.find(d => d.productoId === i.producto.id && d.presentacionId === i.presentacion.id)?.total ?? totalLinea(i),
+          promoDe: i => quote?.detalles.find(d => d.productoId === i.producto.id && d.presentacionId === i.presentacion.id)?.promocion,
+          cambiarPrecio: index => setPrecioEditado({ index, valor: '' }),
+          volverPrecio: index => setCart(rows => rows.map((r, j) => j === index ? { ...r, precioManual: null, permiso: null, autorizo: null } : r)),
+          edicionPrecio: index => precioEditado?.index === index && (
+            <div className="mf-tarjeta">
+              <label className="mf-campo">¿Cuánto le cobrás por {formatoNumero(cart[index].cantidad)}?<input autoFocus inputMode="decimal" value={precioEditado.valor} onChange={e => setPrecioEditado({ index, valor: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') aplicarPrecioManual(); }} /></label>
+              {conClave && <p>Va a pedir la clave del dueño.</p>}
+              <div className="mf-botones"><button type="button" className="mf-btn mf-btn-principal" onClick={aplicarPrecioManual}><CheckCircle2 size={24} aria-hidden="true" /> Usar este precio</button><button type="button" className="mf-btn" onClick={() => setPrecioEditado(null)}><X size={24} aria-hidden="true" /> Dejar como estaba</button></div>
+            </div>
+          ),
+          pagoEfectivo, setPagoEfectivo, resultadoEfectivo, vuelto: vueltoVenta, efectivoMixto, setEfectivoMixto, mixtoValido, transferencia: transferenciaCentavos / 100,
+          clienteFiado, selectorFiado: (
+            <SelectorClienteFiado
+                usuario={usuario}
+                cliente={clienteFiado}
+                onCambiar={elegirClienteFiado}
+                autorizado={autorizoFiado}
+                onAutorizar={setAutorizoFiado}
+                total={quote?.total ?? provisional}
+                online={online}
+                version={versionFiados}
+              />
+          ),
+          pagoListo: (medio !== 'efectivo' || resultadoEfectivo.alcanza) && (medio !== 'mixto' || mixtoValido) && (medio !== 'fiado' || (!!clienteFiado && !fiadoBloqueado(clienteFiado, quote?.total ?? provisional, online, autorizoFiado))),
+          descuentos: Number(quote?.descuento || 0), campoDescuento: descuentoConClave, puedeConfirmar, confirmar: iniciarCobro,
+          verHechas: () => { setVentaAbrir(null); setPestana('historial'); },
+          puedeFacturar: !!facturacion?.activa, facturar: () => setFacturando(confirmacion.venta)
+        }} />
+        {ventanas}
+        {facturando && <React.Suspense fallback={null}><FacturarVenta venta={facturando} config={facturacion} esDueno={!conClave} onCerrar={() => setFacturando(null)} /></React.Suspense>}
+        {agregado && !escaneoMovil && <div key={agregado.id} className="vc-agregado" role="status"><CheckCircle2 size={24} aria-hidden="true" /> <span>Agregado: <b>{agregado.texto}</b></span></div>}
+      </>
+    );
+  }
 
   return (
     <div className={`ventas-pagina vc${pestana === 'vender' ? ' vc-vender' : ''}`}>
@@ -1507,45 +1677,7 @@ export default function VentasComercioPage() {
       </div>
 
 
-      {cobro && (
-        <CobroVenta
-          tipo={cobro.tipo}
-          monto={cobro.monto}
-          datos={datosCobro}
-          mp={mpCobros}
-          online={online}
-          esDueno={esDueno || esSuperadmin}
-          onAprobado={() => { setCobro(null); sell(); }}
-          onCancelar={() => setCobro(null)}
-        />
-      )}
-
-      {fraccion && (
-        <VentaFraccionada
-          producto={fraccion.producto}
-          presentacion={fraccion.presentacion}
-          disponible={Math.max(0, Number(fraccion.producto.stock || 0) - reservado(fraccion.producto.id, fraccion.index))}
-          cantidadInicial={fraccion.index !== undefined ? cart[fraccion.index]?.cantidad : undefined}
-          onConfirmar={aplicarFraccion}
-          onCerrar={() => setFraccion(null)}
-        />
-      )}
-
-      {escaneoMovil && !cobro && (
-        <EscaneoCelular
-          cart={cart}
-          ultimoIndex={ultimo ? cart.findIndex(r => r.producto.id === ultimo.producto.id && r.presentacion.id === ultimo.presentacion.id) : -1}
-          error={errorVisible || (hayFaltantes ? `No alcanza el stock de ${cart.filter((_, j) => faltantesLinea[j]).map(r => nombreProducto(r.producto)).join(', ')}.` : '')}
-          total={Number(quote?.total ?? provisional)}
-          totalLinea={totalLinea}
-          onCodigo={escanearCelular}
-          onSumar={index => pasoCantidad(index, 1)}
-          onRestar={index => pasoCantidad(index, -1)}
-          onQuitar={index => { setCart(rows => rows.filter((_, j) => j !== index)); setUltimo(null); }}
-          onCobrar={cobrarDesdeEscaneo}
-          onCerrar={() => { setEscaneoMovil(false); setError(''); }}
-        />
-      )}
+      {ventanas}
 
       {agregado && !escaneoMovil && (
         <div key={agregado.id} className="vc-agregado" role="status"><CheckCircle2 size={17} aria-hidden="true" /> <span>Agregado: <b>{agregado.texto}</b></span></div>

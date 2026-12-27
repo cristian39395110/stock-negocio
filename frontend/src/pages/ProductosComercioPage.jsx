@@ -1,7 +1,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Camera, MoreHorizontal, Search } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Camera, MoreHorizontal, Search, X } from 'lucide-react';
+import FotoFacil from '../components/facil/FotoFacil';
 import { nombreProducto } from '../services/productoDescripcion';
 import useProductosInventario from '../services/useProductosInventario';
 import { useAuth } from '../context/AuthContext';
@@ -56,7 +57,9 @@ function costos(p) {
 }
 
 export default function ProductosComercioPage() {
-  const { esDueno, usuario } = useAuth();
+  const { esDueno, usuario, modoFacil } = useAuth();
+  const [parametros] = useSearchParams();
+  const [fotoDe, setFotoDe] = useState(null); // modo fácil: foto con vista previa
   const navigate = useNavigate();
   const proveedoresResource = useResource('/proveedores');
   const [proveedoresAgregados, setProveedoresAgregados] = useState([]);
@@ -97,6 +100,7 @@ export default function ProductosComercioPage() {
     try { const r = await apiFetch('/productos'); setCatalogo(r.productos || []); } catch { /* los contadores son opcionales */ }
   }, []);
   useEffect(() => { cargarCatalogo(); }, [cargarCatalogo]);
+  useEffect(() => { if (esDueno && parametros.get('nuevo')) abrirAltaRapida(); }, []);
   useEffect(() => {
     if (resource.data?.filtros) setFiltrosConocidos({ categorias: resource.data.filtros.categorias || [], marcas: resource.data.filtros.marcas || [] });
   }, [resource.data]);
@@ -180,6 +184,7 @@ export default function ProductosComercioPage() {
 
   // Foto rápida desde la fila: se elige y se guarda al instante.
   function elegirFoto(p) {
+    if (modoFacil) { setFotoDe(p); return; }
     fotoPara.current = p;
     inputFoto.current?.click();
   }
@@ -199,6 +204,14 @@ export default function ProductosComercioPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function guardarFotoFacil(foto) {
+    if (!foto) { setFotoDe(null); return; } // dijo que la de ahora está bien
+    setBusy(true); setError('');
+    try { await aplicarFoto(fotoDe.id, foto); setMensaje(`Foto guardada: ${nombreProducto(fotoDe)}.`); setFotoDe(null); await recargar(); }
+    catch (err) { setError(err.message || 'No se pudo guardar la foto.'); }
+    finally { setBusy(false); }
   }
 
   const proveedores = [...new Map([...(proveedoresResource.data?.proveedores || []), ...proveedoresAgregados].map(p => [p.id, p])).values()]
@@ -353,6 +366,7 @@ export default function ProductosComercioPage() {
       {rapida && (
         <AltaRapidaProducto
           modo="catalogo"
+          facil={modoFacil}
           productos={rapida.productos}
           proveedores={proveedores}
           disabled={busy}
@@ -378,7 +392,7 @@ export default function ProductosComercioPage() {
       )}
 
       {stock && (
-        <div className="productos-modal productos-modal-stock" role="dialog" aria-modal="true" aria-label={`Ingreso o ajuste de ${stock.nombre}`}
+        <div className="productos-modal productos-modal-stock" role="dialog" aria-modal="true" aria-label={`Sumar o corregir stock de ${stock.nombre}`}
           onKeyDown={e => { if (e.key === 'Escape' && !busy) setStock(null); }}>
           <div className="productos-modal-caja">
             <button type="button" className="productos-modal-cerrar productos-modal-cerrar-flotante" aria-label="Cerrar" disabled={busy} onClick={() => setStock(null)}>×</button>
@@ -404,6 +418,17 @@ export default function ProductosComercioPage() {
 
       {codigosDe && (
         <CodigosProveedor producto={codigosDe} proveedores={proveedores} onCerrar={() => setCodigosDe(null)} />
+      )}
+
+      {fotoDe && (
+        <div className="productos-modal" role="dialog" aria-modal="true" aria-label={`Foto de ${fotoDe.nombre}`}>
+          <div className="productos-modal-caja">
+            <h3>Foto de {nombreProducto(fotoDe)}</h3>
+            {error && <p className="error" role="alert">{error}</p>}
+            <FotoFacil actual={fotoDe.imagen} onCambiar={guardarFotoFacil} disabled={busy} />
+            <button type="button" className="mf-btn" style={{ marginTop: 12 }} disabled={busy} onClick={() => setFotoDe(null)}><X size={24} aria-hidden="true" /> Cerrar sin cambiar</button>
+          </div>
+        </div>
       )}
 
       <input ref={inputFoto} type="file" accept="image/*" capture="environment" hidden onChange={alElegirFoto} />
@@ -449,7 +474,7 @@ export default function ProductosComercioPage() {
                     <div className="ps-precios">
                       {prs.map(pr => (
                         <span key={pr.id} className="ps-precio">
-                          <span>{pr.nombre}</span>
+                          <span>Precio de venta · {pr.nombre}</span>
                           <strong>{pesos(pr.precioVenta)}</strong>
                         </span>
                       ))}
@@ -466,7 +491,7 @@ export default function ProductosComercioPage() {
 
                   {esDueno && (
                     <td className="ps-celda-costo">
-                      {costo ? <><strong>{costo.principal}</strong><span className="ps-gris">{costo.detalle}</span></> : <span className="ps-gris">Sin costo</span>}
+                      {costo ? <><span className="ps-costo-etiqueta">Costo</span><strong>{costo.principal}</strong><span className="ps-gris">{costo.detalle}</span></> : <span className="ps-gris">Sin costo</span>}
                     </td>
                   )}
 
@@ -475,8 +500,12 @@ export default function ProductosComercioPage() {
                       <div className="ps-acciones">
                         <button type="button" className="ps-btn ps-btn-chico" onClick={() => abrir('editar', p)}>Editar</button>
                         <button type="button" className="ps-btn ps-btn-chico productos-btn-precio" onClick={() => abrir('precio', p)}>Subir precio</button>
-                        <button type="button" className="ps-btn ps-btn-chico" onClick={() => abrir('stock', p)}>Ingreso / ajuste</button>
-                        <div className="ps-menu">
+                        <button type="button" className="ps-btn ps-btn-chico" onClick={() => abrir('stock', p)}>Sumar o corregir stock</button>
+                        {modoFacil ? <>
+                          <button type="button" className="ps-btn ps-btn-chico" onClick={() => elegirFoto(p)}>{p.imagen ? 'Cambiar foto' : 'Agregar foto'}</button>
+                          <button type="button" className="ps-btn ps-btn-chico" onClick={() => abrir('codigos', p)}>Códigos de proveedor</button>
+                          <button type="button" className="ps-btn ps-btn-chico ps-peligro" disabled={busy} onClick={() => eliminar(p)}>Eliminar producto</button>
+                        </> : <div className="ps-menu">
                           <button type="button" className="ps-btn ps-btn-chico ps-btn-icono" aria-label={`Más acciones para ${nombreProducto(p)}`}
                             aria-expanded={menuDe === p.id} onClick={() => setMenuDe(m => (m === p.id ? null : p.id))}>
                             <MoreHorizontal size={18} aria-hidden="true" />
@@ -488,7 +517,7 @@ export default function ProductosComercioPage() {
                               <button type="button" className="ps-peligro" disabled={busy} onClick={() => { setMenuDe(null); eliminar(p); }}>Eliminar producto</button>
                             </div>
                           )}
-                        </div>
+                        </div>}
                       </div>
                     </td>
                   )}

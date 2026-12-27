@@ -116,7 +116,7 @@ export const pctDe = (precio, costo) => (precio > 0 && costo > 0 ? redondear((pr
  * % actual de una presentación: el guardado, si con él se llega al precio que tiene hoy;
  * si quedó viejo (el precio se cambió por otro lado), el que deja su precio sobre el costo anterior.
  */
-function pctActualDe(producto, pr) {
+export function pctActualDe(producto, pr) {
   const costoAnt = Number(producto.costo) * Number(pr.factor);
   const derivado = pctDe(Number(pr.precioVenta), costoAnt);
   const guardado = leerNumero(pr.porcentajeRecargo);

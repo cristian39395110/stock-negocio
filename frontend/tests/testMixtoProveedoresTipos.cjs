@@ -92,7 +92,7 @@ const app=require('../../backend/src/app');
         await page.getByLabel('Seleccionar toda la línea').check();
         await page.screenshot({path:path.join(shots,`precios-tipos-${nombre}.png`),fullPage:true});
         await page.getByRole('button',{name:/Aplicar % por tipo/}).click();
-        await page.getByRole('button',{name:'Sí, actualizar precios'}).click();
+        await page.getByRole('button',{name:/^Aplicar a \d+ productos?$/}).click();
         await expect(page.getByRole('status')).toContainText('Precios actualizados');
         if(await precio(cloro,'Bidón 20 L')!=='15400.00'||await precio(cloro,'5 litros')!=='4800.00'||await precio(cloro,'1 litro')!=='1080.00')throw new Error('Los % por tipo no se guardaron.');
         console.log('OK compu: % por tipo (bidón cerrado +10 % = $15.400; 5 litros y 1 litro sueltos +20 %).');

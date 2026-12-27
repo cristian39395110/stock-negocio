@@ -1,0 +1,33 @@
+/* Lista "Antes / Ahora" y preguntas sobre columnas dudosas. Iguales en los dos modos. */
+.lp h3, .pc h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.lp-alerta { display: flex; align-items: center; gap: 8px; margin: 10px 0; padding: 12px 14px; border: 1px solid #f3c78a; border-radius: 10px; background: #fff4e5; color: #7a3e00; font-weight: 700; }
+.lp-todos, .lp-nombre { display: flex; align-items: center; gap: 10px; font-size: 15px; cursor: pointer; }
+.lp-todos { margin: 10px 0; font-weight: 600; }
+.lp input[type='checkbox'] { flex: none; width: 24px; height: 24px; min-height: 24px; margin: 0; accent-color: #065f46; }
+.lp-lista { display: grid; gap: 8px; max-height: 55vh; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.lp-lista li { padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; }
+.lp-lista li.lp-mucho { border-color: #d97706; border-left-width: 6px; }
+.lp-lista li.lp-sacado { opacity: .55; }
+.lp-precio { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding: 6px 0 0 34px; font-size: 15px; }
+.lp-ahora { font-size: 18px; color: #065f46; }
+.lp-pct { display: inline-flex; align-items: center; gap: 4px; justify-self: end; padding: 3px 9px; border-radius: 999px; background: #ecfdf5; color: #065f46; font-weight: 800; white-space: nowrap; }
+.lp-pct-mucho { background: #b91c1c; color: #fff; }
+.lp-pct-baja { background: #eff6ff; color: #1d4ed8; }
+.lp-nota { margin: 6px 0 0 34px; color: #334155; }
+.lp-pie { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.lp-pie .btn { min-height: 48px; }
+.lp-aplicar { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 18px; font-weight: 800; padding: 10px 24px; }
+.precios-modal-caja:has(.lp) { width: min(860px, 100%); max-height: 94vh; overflow: auto; }
+.pc { margin: 16px 0; padding: 20px; border: 2px solid #065f46; border-radius: 14px; background: #fff; }
+.pc-opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin: 14px 0; }
+.pc-opciones button { display: grid; gap: 4px; min-height: 64px; padding: 12px 16px; border: 2px solid #94a3b8; border-radius: 12px; background: #fff; color: #0f172a; font: inherit; text-align: left; cursor: pointer; }
+.pc-opciones button:hover, .pc-opciones button:focus-visible { border-color: #065f46; background: #ecfdf5; }
+.pc-opciones strong { font-size: 17px; }
+.pc-opciones span { color: #334155; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .lp-precio { grid-template-columns: 1fr 1fr; padding-left: 0; }
+  .lp-pres { grid-column: 1; } .lp-pct { grid-column: 2; grid-row: 1; }
+  .lp-nota { margin-left: 0; }
+  .lp-pie .btn { flex: 1 1 100%; }
+  .precios-modal { padding: 6px; } .precios-modal-caja:has(.lp) { padding: 14px; }
+}
