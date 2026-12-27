@@ -82,6 +82,7 @@ Cuando un negocio escanea un código o escribe un nombre (por ejemplo "pure"), s
 - "Paga con" y el vuelto son una ayuda en pantalla: no se mandan al servidor. A la caja entra el total de la venta.
 - Fotos de productos: `object-fit: scale-down` con fondo blanco (entera y sin agrandar las chicas).
 - Productos sueltos (kg o litro, `esSuelto` en `services/ventaFraccionada.js`): "Agregar" abre la ventana de peso/importe y en el carrito la cantidad es un botón con unidad ("350 g"), nunca un campo editable. El stock se sigue guardando en kilos. Metros y unidades siguen como siempre. Prueba: `node tests/correrPantallas.mjs tests/ventaSuelta.spec.cjs` desde `frontend`.
+- Escanear un suelto (lector, cámara, celular vinculado o código a mano) abre esa misma ventana; unidad, bolsa con código propio y etiqueta de balanza se agregan directo. Alta rápida guarda el código de la bolsa en la opción suelta: por eso, al escanear, la ventana también ofrece el envase cerrado. Con la ventana abierta no se agrega otro producto ni cobra F12.
 - Vender sin stock está bloqueado en la pantalla y en el servidor. Sin internet se permite a propósito: el stock se controla al sincronizar.
 - El ticket (`services/ticketVenta.js`) no es factura; la factura electrónica va aparte (`ComprobanteVista`).
 

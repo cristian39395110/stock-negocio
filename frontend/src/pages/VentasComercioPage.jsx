@@ -170,7 +170,15 @@ export default function VentasComercioPage() {
   const [orden, setOrden] = useState('nombre');
   const [vista, setVista] = useState('grilla');
   // Panel de venta fraccionada: { producto, presentacion, index? } (index = edición de una línea).
-  const [fraccion, setFraccion] = useState(null);
+  const [fraccion, setFraccionEstado] = useState(null);
+  // La referencia cambia en el momento: el celular vinculado puede mandar varias lecturas juntas.
+  const fraccionRef = useRef(null);
+  const [avisoFraccion, setAvisoFraccion] = useState('');
+  function setFraccion(valor) {
+    fraccionRef.current = valor;
+    setFraccionEstado(valor);
+    setAvisoFraccion('');
+  }
   // Edición de precio manual de una línea: { index, valor }.
   const [precioEditado, setPrecioEditado] = useState(null);
   const [confirmarVaciar, setConfirmarVaciar] = useState(false);
@@ -219,6 +227,7 @@ export default function VentasComercioPage() {
   function enfocarBuscador() {
     if (escaneoMovilRef.current || window.matchMedia?.('(pointer: coarse)').matches) return;
     requestAnimationFrame(() => {
+      if (fraccionRef.current) return; // se abrió la ventana de peso: el cursor queda ahí
       buscadorRef.current?.focus({ preventScroll: true });
       buscadorRef.current?.select();
     });
@@ -449,11 +458,20 @@ export default function VentasComercioPage() {
   }
 
   // Lector USB, cámara, celular vinculado o código escrito a mano: todos llegan acá.
-  // Devuelve true si agregó el producto.
+  // Devuelve true si agregó el producto o si abrió la ventana para preguntar el peso.
   function scan(codigo) {
     const code = String(codigo || '').trim();
     if (!code) return false;
     const found = buscarPorCodigo(code);
+
+    // Con la ventana de peso abierta no se agrega nada más: primero hay que terminar ese producto.
+    const abierta = fraccionRef.current;
+    if (abierta) {
+      // La cámara puede volver a leer el mismo código mientras se escribe el peso.
+      if (found.some(x => x.p.id === abierta.producto.id)) return true;
+      setAvisoFraccion(`No se agregó ${found.length === 1 ? nombreProducto(found[0].p) : `el código ${code}`}. Terminá con este producto y volvé a escanearlo.`);
+      return false;
+    }
 
     // Etiqueta impresa por la balanza (fiambre, verdura…): trae el número del producto y el peso o el importe.
     const etiqueta = !found.length ? leerEtiqueta(code, configBalanza(usuario)) : null;
@@ -474,6 +492,14 @@ export default function VentasComercioPage() {
       setMessage('');
       setError(`El código ${code} está en más de un producto (${found.map(x => nombreProducto(x.p)).join(', ')}). Elegilo de la lista.`);
       return false;
+    }
+
+    // Suelto: el código dice qué producto es, pero no cuánto pesa. Se pregunta.
+    if (esSuelto(found[0].p, found[0].pr)) {
+      setError('');
+      setMessage('');
+      setFraccion({ producto: found[0].p, presentacion: found[0].pr, escaneado: true });
+      return true;
     }
 
     // La línea se resalta en el carrito: no hace falta un cartel que corra la pantalla.
@@ -521,7 +547,9 @@ export default function VentasComercioPage() {
 
   // Modo escaneo del celular: mismo escaneo, con pitido y vibración (distintos si el código no existe).
   function escanearCelular(codigo) {
-    if (scan(codigo)) avisoOk(); else avisoError();
+    const repetido = fraccionRef.current;
+    const ok = scan(codigo);
+    if (!ok) avisoError(); else if (!repetido) avisoOk();
   }
 
   function abrirEscaneoMovil() {
@@ -790,7 +818,7 @@ export default function VentasComercioPage() {
     if (medio === 'mercado_pago' && online && mpCobros.vinculado) { setCobro({ tipo: 'mercado_pago', monto: total }); return; }
     sell();
   }
-  confirmarRef.current = () => { if (puedeConfirmar && !pedirClave && (!modoFacil || paso === 'confirmar')) iniciarCobro(); };
+  confirmarRef.current = () => { if (puedeConfirmar && !pedirClave && !fraccion && (!modoFacil || paso === 'confirmar')) iniciarCobro(); };
   useEffect(() => {
     const tecla = e => {
       if (e.key === 'F12') {
@@ -1388,8 +1416,11 @@ export default function VentasComercioPage() {
           disponible={Math.max(0, Number((products.find(p => p.id === fraccion.producto.id) || fraccion.producto).stock || 0) - reservado(fraccion.producto.id, fraccion.index))}
           enCarrito={reservado(fraccion.producto.id, fraccion.index)}
           cantidadInicial={fraccion.index !== undefined ? cart[fraccion.index]?.cantidad : undefined}
+          aviso={avisoFraccion}
+          cerradas={fraccion.escaneado ? (fraccion.producto.presentaciones || []).filter(pr => pr.activo !== false && !pr.permiteDecimal) : []}
+          onCerrada={pr => { add(fraccion.producto, pr); setFraccion(null); }}
           onConfirmar={aplicarFraccion}
-          onCerrar={() => setFraccion(null)}
+          onCerrar={() => { setFraccion(null); enfocarBuscador(); }}
         />
       )}
 

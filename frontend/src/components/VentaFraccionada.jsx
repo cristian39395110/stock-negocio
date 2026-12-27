@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Scale, Banknote, X } from 'lucide-react';
+import { AlertTriangle, Package, Scale, Banknote, X } from 'lucide-react';
 import { money } from './ComercioUI';
 import { nombreProducto } from '../services/productoDescripcion';
 import {
@@ -15,12 +15,16 @@ import {
 
 // Panel compacto para vender gramos/kilos (o ml/litros) o un importe.
 // No modifica precios: usa el precio configurado de la presentación.
+// cerradas: al escanear, el código de la bolsa puede ser el mismo que el del suelto; se ofrece llevarla cerrada.
 export default function VentaFraccionada({
   producto,
   presentacion,
   disponible,
   enCarrito = 0,
   cantidadInicial,
+  aviso = '',
+  cerradas = [],
+  onCerrada,
   onConfirmar,
   onCerrar
 }) {
@@ -93,6 +97,20 @@ export default function VentaFraccionada({
           </div>
           <button type="button" className="vf-cerrar" aria-label="Cerrar" onClick={onCerrar}><X size={18} /></button>
         </header>
+
+        {aviso && <p className="vf-ignorado" role="alert"><AlertTriangle size={20} aria-hidden="true" /> <span>{aviso}</span></p>}
+
+        {cerradas.length > 0 && (
+          <div className="vf-cerradas">
+            <span>¿Lleva el envase cerrado?</span>
+            {cerradas.map(pr => (
+              <button key={pr.id} type="button" disabled={Number(pr.factor || 1) > disponible} onClick={() => onCerrada(pr)}>
+                <Package size={18} aria-hidden="true" /> <span>{pr.nombre}</span> <b>{money(pr.precioVenta)}</b>
+              </button>
+            ))}
+            <span>¿O suelto? Poné cuánto es:</span>
+          </div>
+        )}
 
         <div className="vf-datos">
           <span>Stock disponible <b>{formatoCantidad(disponible, unidadBase)}</b></span>

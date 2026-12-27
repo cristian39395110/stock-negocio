@@ -1623,4 +1623,10 @@
 .vf-falta { display: flex; align-items: center; gap: 10px; } .vf-falta svg { flex: none; }
 .vf-falta strong { display: block; font-size: 20px; line-height: 1.25; } .vf-falta span { font-size: 13px; }
 .modo-facil .vf-falta span { font-size: 18px; }
+/* Encima de la cámara del celular (.ec, también 1000). */
+.vf-fondo { z-index: 1010; }
+.vf-ignorado { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: #fffbeb; color: #92400e; font-size: 14px; font-weight: 600; } .vf-ignorado svg { flex: none; }
+.vf-cerradas { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #475569; }
+.vf-cerradas button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid #86efac; border-radius: 10px; background: #f0fdf4; color: #14532d; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; } .vf-cerradas button b { margin-left: auto; } .vf-cerradas button:disabled { opacity: .5; cursor: not-allowed; }
+.modo-facil .vf-cerradas, .modo-facil .vf-cerradas button, .modo-facil .vf-ignorado { font-size: 18px; } .modo-facil .vf-cerradas button { min-height: 56px; }
 @media (max-width: 899px) { .vc-linea-cantidad .vc-peso, .vc-modo-caja .vc-linea-cantidad .vc-peso { min-height: 44px; } }

@@ -6,7 +6,7 @@ const pr = (id, nombre, factor, precioVenta, extra = {}) => ({ id, nombre, facto
 const catalogo = () => [
   { id: 1, nombre: 'Agro Can 15 KG', categoria: 'Perros', unidadBase: 'kg', stock: '50.000', controlEnvases: true, permiteDecimal: true,
     presentaciones: [pr(10, '1 kilo', 1, 1400, { esBase: true, permiteDecimal: true, codigos: [{ codigo: '7790001112223' }] }), pr(11, 'Bolsa 15 kg', 15, 19200, { requiereCerrado: true })] },
-  { id: 2, nombre: 'Aceite Natura 900 ml', categoria: 'Almacén', unidadBase: 'unidad', stock: '10.000', presentaciones: [pr(20, 'unidad', 1, 2500, { esBase: true })] },
+  { id: 2, nombre: 'Aceite Natura 900 ml', categoria: 'Almacén', unidadBase: 'unidad', stock: '10.000', presentaciones: [pr(20, 'unidad', 1, 2500, { esBase: true, codigos: [{ codigo: '7790002223334' }] })] },
   { id: 3, nombre: 'Arroz suelto', categoria: 'Almacén', unidadBase: 'kg', stock: '0.500', permiteDecimal: true, presentaciones: [pr(30, '1 kilo', 1, 1000, { esBase: true, permiteDecimal: true })] },
   { id: 4, nombre: 'Lavandina suelta', categoria: 'Limpieza', unidadBase: 'litro', stock: '100.000', permiteDecimal: true, presentaciones: [pr(40, '1 Litro', 1, 700, { esBase: true, permiteDecimal: true })] },
   { id: 5, nombre: 'Cadena', categoria: 'Otros', unidadBase: 'metro', stock: '30.000', permiteDecimal: true, presentaciones: [pr(50, '1 metro', 1, 900, { esBase: true, permiteDecimal: true })] }
@@ -77,15 +77,16 @@ test('por importe $ 700 = 500 g; bolsa directa; bolsas que dejan sin stock al su
   await expect(e.ventana.locator('.vf-linea b')).toHaveText('500 g'); await e.alCarrito(); await expect(e.peso).toHaveText('500 g'); await expect(e.confirmar).toBeEnabled();
   await e.tarjeta('Agro Can').getByRole('button', { name: /^Bolsa 15 kg/ }).click(); await e.agregar('Agro Can 15 KG - Bolsa 15 kg').click();
   await expect(e.ventana).toHaveCount(0); await expect(e.renglon('Bolsa 15 kg').locator('.vc-linea-total')).toContainText('19.200,00'); await expect(page.locator('.vc-total')).toContainText('19.900,00');
-  // 45,5 kg sueltos más otra bolsa: no alcanza.
+  // 30 kg sueltos y una bolsa: alcanza.
   await e.peso.click(); await e.gramos(30000); await page.getByRole('button', { name: 'Actualizar carrito' }).click(); await expect(e.confirmar).toBeEnabled();
   await page.getByRole('button', { name: 'Quitar Agro Can 15 KG' }).last().click(); await expect(e.renglon('Agro Can')).toHaveCount(1);
-  // Lector: el código del kilo suma 1 kg por lectura; al pasarse, el renglón avisa en grande.
-  await e.peso.click(); await e.gramos(50000); await page.getByRole('button', { name: 'Actualizar carrito' }).click();
-  await page.getByLabel('Buscar por nombre', { exact: true }).fill('7790001112223'); await page.keyboard.press('Enter');
-  await expect(page.locator('.vc-falta')).toContainText('Pusiste 51 kg y hay 50 kg'); await expect(e.confirmar).toBeDisabled(); await e.foto('4-carrito-no-alcanza');
+  // Dos bolsas y 10 kg sueltos entran justo; con la tercera bolsa el suelto ya no alcanza y avisa en grande.
+  await page.getByRole('button', { name: 'Quitar Agro Can 15 KG' }).click(); await e.agregar('Agro Can 15 KG - Bolsa 15 kg').click(); await page.getByRole('button', { name: 'Sumar Agro Can 15 KG' }).click();
+  await e.tarjeta('Agro Can').locator('.suelto').click(); await e.gramos(10000); await e.alCarrito(); await expect(e.confirmar).toBeEnabled();
+  await page.getByRole('button', { name: 'Sumar Agro Can 15 KG' }).click();
+  await expect(page.locator('.vc-falta-grande')).toContainText(/Pusiste 10 kg y (hay|quedan) 5 kg/); await expect(e.confirmar).toBeDisabled(); await e.foto('4-carrito-no-alcanza');
   await page.keyboard.press('F12'); expect(e.ventas).toEqual([]);
-  await page.getByRole('button', { name: 'Usar 50 kg' }).click(); await expect(e.confirmar).toBeEnabled(); expect(e.errores).toEqual([]);
+  expect(e.errores).toEqual([]);
 });
 
 test('unidad y metro igual que antes; con menos de 1 kilo en stock se puede vender suelto', async ({ page }) => {
@@ -112,4 +113,43 @@ test('modo fácil: los textos dicen Suelto y abre la misma ventana', async ({ pa
   const boton = e.agregar('Agro Can 15 KG - 1 kilo'); await expect(boton).toContainText(/Suelto: gramos o kilos\s*\$\s1\.400 el kilo/); await boton.evaluate(b => b.scrollIntoView({ block: 'center' })); await e.foto('7-facil'); await boton.click(); await e.gramos(350); await e.alCarrito();
   await expect(page.locator('.mf-carrito li')).toContainText('350 g'); await expect(page.locator('.mf-carrito li')).toContainText(/Suelto · \$\s1\.400 el kilo/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1); expect(e.errores).toEqual([]);
+});
+
+// Lector USB: todas las teclas en una ráfaga, terminadas en Enter.
+const leer = (page, codigo) => page.evaluate(c => { for (const key of [...c, 'Enter']) (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); }, codigo);
+const AGRO = '7790001112223', ACEITE = '7790002223334';
+
+for (const facil of [false, true]) test(`escanear${facil ? ' en modo fácil' : ''}: el suelto pregunta, la unidad suma directo`, async ({ page }) => {
+  const e = await abrir(page, { facil, ancho: facil ? 390 : 1366 });
+  if (facil) await expect(e.agregar('Agro Can 15 KG - 1 kilo')).toBeVisible();
+  const lineas = page.locator(facil ? '.mf-carrito li' : '.vc-linea[data-linea]');
+  await leer(page, ACEITE); await expect(e.ventana).toHaveCount(0); await expect(lineas).toHaveCount(1);
+  await leer(page, AGRO); await expect(e.ventana).toBeVisible(); await expect(lineas).toHaveCount(1); await expect(page.getByLabel('Cantidad en gramos')).toBeFocused();
+  // Con la ventana abierta: el mismo código no hace nada, otro producto avisa y no se agrega; F12 no cobra.
+  await e.gramos(350); await leer(page, AGRO); await expect(page.getByLabel('Cantidad en gramos')).toHaveValue('350'); await expect(page.locator('.vf-ignorado')).toHaveCount(0);
+  await leer(page, ACEITE); await expect(page.locator('.vf-ignorado')).toContainText('No se agregó Aceite Natura 900 ml'); await expect(page.getByLabel('Cantidad en gramos')).toHaveValue('350'); await e.foto(facil ? '9-facil-escaneo' : '8-escaneo');
+  await page.waitForTimeout(500); await page.keyboard.press('F12'); expect(e.ventas).toEqual([]); await expect(lineas).toHaveCount(1);
+  await e.alCarrito(); await expect(lineas).toHaveCount(2); await expect(lineas.filter({ hasText: 'Agro Can' })).toContainText('350 g');
+  // La segunda lectura suma lo que se escriba; cancelar no agrega nada.
+  await leer(page, AGRO); await e.gramos(150); await e.alCarrito(); await expect(lineas.filter({ hasText: 'Agro Can' })).toContainText('500 g');
+  await leer(page, AGRO); await expect(page.getByLabel('Cantidad en gramos')).toBeFocused(); await page.keyboard.press('Escape'); await expect(e.ventana).toHaveCount(0); await expect(lineas.filter({ hasText: 'Agro Can' })).toContainText('500 g');
+  // El código de la bolsa es el mismo: se puede llevar cerrada.
+  await leer(page, AGRO); await e.ventana.getByRole('button', { name: /^Bolsa 15 kg/ }).click(); await expect(e.ventana).toHaveCount(0); await expect(lineas).toHaveCount(3); await expect(lineas.filter({ hasText: 'Bolsa 15 kg' })).toContainText('19.200');
+  expect(e.errores).toEqual([]);
+});
+
+test('código escrito a mano: también pregunta el peso', async ({ page }) => {
+  const e = await abrir(page);
+  await page.getByLabel('Buscar por nombre', { exact: true }).fill(AGRO); await page.keyboard.press('Enter'); await expect(e.ventana).toBeVisible(); await e.gramos(350); await page.keyboard.press('Enter'); await expect(e.peso).toHaveText('350 g');
+  expect(e.errores).toEqual([]);
+});
+
+test('cámara del celular: la ventana de peso queda por encima', async ({ browser }) => {
+  const contexto = await browser.newContext({ hasTouch: true, isMobile: true }), page = await contexto.newPage();
+  const e = await abrir(page, { ancho: 390 });
+  await page.locator('.venta-boton-celular').first().click();
+  const camara = page.getByRole('dialog', { name: 'Escanear productos con la cámara' });
+  await expect(camara).toBeVisible(); await leer(page, AGRO); await e.gramos(500); await e.foto('10-camara'); await e.alCarrito(); await expect(camara).toContainText('500 g'); await expect(camara).toContainText('700,00');
+  await leer(page, ACEITE); await expect(e.ventana).toHaveCount(0); await expect(camara).toContainText('2 productos'); expect(e.errores).toEqual([]);
+  await contexto.close();
 });
