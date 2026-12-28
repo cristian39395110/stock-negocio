@@ -441,6 +441,31 @@ const cambiarRubro = async (req, res) => {
   }
 };
 
+// "También vende carne": da o saca la pantalla Carne a un negocio de otro rubro. No borra nada al sacarla.
+const cambiarVendeCarne = async (req, res) => {
+  try {
+    const { vendeCarne } = req.body;
+    if (typeof vendeCarne !== "boolean") return res.status(400).json({ ok: false, mensaje: "Indicá si vende carne o no." });
+    const forrajeria = await Forrajeria.findByPk(req.params.id);
+    if (!forrajeria) return res.status(404).json({ ok: false, mensaje: "Negocio no encontrado." });
+    if (forrajeria.rubro === "carniceria") return res.status(400).json({ ok: false, mensaje: "Es una carnicería: ya tiene la parte de carne." });
+    if (forrajeria.vendeCarne !== vendeCarne) {
+      await forrajeria.update({ vendeCarne });
+      await Auditoria.create({
+        forrajeriaId: forrajeria.id,
+        usuarioId: req.usuario?.id,
+        accion: "CAMBIAR_VENDE_CARNE",
+        modulo: "Superadmin",
+        detalles: vendeCarne ? "Se le dio la parte de carne." : "Se le sacó la parte de carne. No se borró nada."
+      });
+    }
+    return res.json({ ok: true, mensaje: vendeCarne ? "Listo: ya tiene la parte de carne. El dueño la verá al volver a ingresar." : "Listo: ya no ve la parte de carne. No se borró nada.", forrajeria });
+  } catch (error) {
+    console.error("Error al cambiar vende carne:", error);
+    return res.status(500).json({ ok: false, mensaje: "Error al guardar el cambio." });
+  }
+};
+
 // ---------- Suscripción: baja, reactivación y fecha de fin ----------
 const responderError = (res, error, mensaje) => {
   if (!error.status || error.status >= 500) console.error(mensaje, error);
@@ -576,6 +601,7 @@ const entrarAMirar = async (req, res) => {
           id: forrajeria.id,
           nombre: forrajeria.nombre,
           rubro: forrajeria.rubro,
+          vendeCarne: !!forrajeria.vendeCarne,
           estadoSuscripcion: forrajeria.estadoSuscripcion,
           fechaVencimiento: forrajeria.fechaVencimiento,
           fechaLimiteTolerancia: forrajeria.fechaLimiteTolerancia
@@ -733,5 +759,6 @@ module.exports = {
   otorgarDiasAdicionales,
   actualizarPrecioPlan,
   cambiarRubro,
+  cambiarVendeCarne,
   metricasDashboard
 };

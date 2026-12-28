@@ -387,9 +387,19 @@ global.fetch = async (url, o) => {
         const p2 = await entrar(otro.dueno); await expect(p2.getByRole('link', { name: 'Llegó mercadería' })).toBeVisible(); await expect(p2.getByRole('link', { name: 'Carne' })).toHaveCount(0); assert.deepEqual([...page.errores, ...p2.errores], []);
       };
       // Los negocios, de a uno: varios altas juntas en una base vacía se traban entre sí.
-      const n = []; for (const d of [{ rubro: 'carniceria' }, { rubro: 'carniceria' }, { rubro: 'carniceria' }, { rubro: 'carniceria', facilDueno: false }, {}]) n.push(await negocio(d));
-      await Promise.all([sinPesar(n[0]), pesando(n[1], 980, 535), pesando(n[2], 390, 844), sueltos(n[3], n[4])]);
-      ok('carnicería: sin pesar, pesando cada corte y cortes sueltos; se saca un corte en medio de la venta; el vendedor no ve plata; otros rubros no la ven.');
+      // El superadmin le da "También vende carne" a un almacén, desde Más ▾, y se la saca.
+      const almacen = async ({ dueno, t }) => {
+        const admin = await M.Usuario.create({ forrajeriaId: null, nombre: 'Admin', usuario: `admin-${crypto.randomUUID().slice(0, 6)}`, passwordHash: await bcrypt.hash('clave-del-vendedor', 4), rol: 'superadmin' });
+        const a = await entrar(admin, { width: 1366, height: 768 }); await a.goto(`${url}/administracion`); const fila = a.locator('.adm-tabla tr', { hasText: t.nombre });
+        const elegir = async texto => { await a.getByRole('button', { name: `Más acciones para ${t.nombre}` }).click(); await a.getByRole('menuitem', { name: texto }).click(); await a.foto(`carne-admin-${texto.slice(0, 5)}`); };
+        await elegir('También vende carne'); await a.boton('Darle acceso').click(); await expect(fila).toContainText('Almacén + Carne'); await a.foto('carne-admin-lista');
+        const page = await entrar(dueno); await page.getByRole('link', { name: 'Carne', exact: true }).click(); await expect(page.getByText('¿Cómo comprás la carne?')).toBeVisible();
+        await elegir('Sacarle la parte de carne'); await a.boton('Sacar').click(); await expect(fila).not.toContainText('+ Carne');
+        await page.goto(`${url}/inicio`); await expect(page.getByRole('link', { name: 'Llegó mercadería' })).toBeVisible(); await expect(page.getByRole('link', { name: 'Carne', exact: true })).toHaveCount(0); assert.deepEqual([...a.errores, ...page.errores], []);
+      };
+      const n = []; for (const d of [{ rubro: 'carniceria' }, { rubro: 'carniceria' }, { rubro: 'carniceria' }, { rubro: 'carniceria', facilDueno: false }, {}, {}]) n.push(await negocio(d));
+      await Promise.all([sinPesar(n[0]), pesando(n[1], 980, 535), pesando(n[2], 390, 844), sueltos(n[3], n[4]), almacen(n[5])]);
+      ok('carnicería: sin pesar, pesando cada corte y cortes sueltos; se saca un corte en medio de la venta; el vendedor no ve plata; otros rubros no la ven, salvo que el superadmin se la dé.');
     },
 
     // Diseño del modo fácil: qué entra en la pantalla con 0, 1 y 8 productos, en los tres tamaños.

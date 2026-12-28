@@ -5,7 +5,9 @@ import { useAuth } from '../context/AuthContext';
 // Mismas categorías que backend/src/config/rubros.js.
 export const CATEGORIA_CARNE_JUNTA = 'Carne por cortes';
 
-export const useEsCarniceria = () => useAuth()?.usuario?.forrajeria?.rubro === 'carniceria';
+/** Carnicería, o un negocio de otro rubro al que el superadmin le dio "También vende carne". */
+export const tieneCarne = negocio => negocio?.rubro === 'carniceria' || !!negocio?.vendeCarne;
+export const useEsCarniceria = () => tieneCarne(useAuth()?.usuario?.forrajeria);
 
 /**
  * Cuando la media res se vende sin pesar cada corte, toda la carne es un solo producto y cada corte una forma de
@@ -18,7 +20,7 @@ export function separarCortes(productos) {
   }))));
 }
 
-/** Estado de la carnicería (forma de trabajar, medias reses y cortes). En otros rubros no consulta nada. */
+/** Estado de la carnicería (forma de trabajar, medias reses y cortes). Los negocios sin carne no consultan nada. */
 export function useCarniceria() {
   const activa = useEsCarniceria();
   const [datos, setDatos] = useState(null), [error, setError] = useState('');

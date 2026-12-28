@@ -96,7 +96,7 @@ Cuando un negocio escanea un código o escribe un nombre (por ejemplo "pure"), s
 - Caja muestra primero cuánto tiene que haber y "Cerrar caja"; el resto va plegado. En Ventas hechas los filtros están en "Filtrar".
 
 ## Carnicería
-- Solo la ven los negocios con rubro `carniceria` (Administración → "Cambiar rubro"). Pantalla "Carne": `CarniceriaPage.jsx`, `carniceriaService.js`, `/api/carniceria`. Prueba: `backend/tests/testCarniceria.js`.
+- La ven los negocios con rubro `carniceria` (Administración → "Cambiar rubro") y los de otro rubro a los que el superadmin les dio "También vende carne" (Más ▾; `forrajerias.vendeCarne`). Cada negocio sigue teniendo un solo rubro. El dueño no se lo puede dar solo: lo controla el servidor (403 `SIN_CARNE`). Sacarlo no borra nada. Pantalla "Carne": `CarniceriaPage.jsx`, `carniceriaService.js`, `/api/carniceria`. Prueba: `backend/tests/testCarniceria.js`.
 - El carnicero elige cómo trabaja (`carniceria_config.modo`). Pedirle solo kilos, lo pagado y la merma: la tabla de rindes por corte le pareció "un kilombo" al dueño.
   - `junto` (media res, sin pesar cada corte): un solo producto "Carne" (categoría `Carne por cortes`) y cada corte es una presentación con su precio. Entran los kilos menos la merma. En pantalla `separarCortes` los muestra como productos sueltos.
   - `partes` (media res, pesando cada corte): la media res queda colgada y cada corte es un producto propio. Entra al stock al sacarlo y pesarlo, también en medio de una venta. Puede haber varias colgadas a la vez.
@@ -117,9 +117,10 @@ Cuando un negocio escanea un código o escribe un nombre (por ejemplo "pure"), s
 ## Estado al 2026-12-28
 - Commits: d675226 (estado inicial), 2878a57 (catálogo), d9c8b65 (sugerencias), a4d8a65 (primero el súper).
 - Ya subido al VPS: el catálogo (2878a57), con la migración `aplicarCatalogoReferencia.js`.
-- Terminado y sin subir al VPS: 61995ab (mejoras de Ventas), el modo fácil, la venta de sueltos por peso y el rediseño del modo fácil (los dos últimos, solo pantalla, sin cambios en la base), los colores del modo fácil y la carnicería (`aplicarCarniceria.js` crea solo `carniceria_config`, `carniceria_reses` y `carniceria_cortes`). La migración `aplicarModoFacil.js` agrega solo `usuarios.modoFacil`. En la PC del dueño hay que correrla también: `node scripts/aplicarModoFacil.js --aplicar` desde `backend`, y lo mismo con `aplicarCarniceria.js`.
+- Ya subido al VPS: 61995ab (mejoras de Ventas), el modo fácil, la venta de sueltos por peso y el rediseño del modo fácil (los dos últimos, solo pantalla, sin cambios en la base), los colores del modo fácil y la carnicería (`aplicarCarniceria.js` crea solo `carniceria_config`, `carniceria_reses` y `carniceria_cortes`). Todo eso se subió el 2026-12-28 (versión 20261228-1147).
+- Falta subir: "También vende carne" (`aplicarVendeCarne.js` agrega solo `forrajerias.vendeCarne`). La migración `aplicarModoFacil.js` agrega solo `usuarios.modoFacil`. En la PC del dueño hay que correrla también: `node scripts/aplicarModoFacil.js --aplicar` desde `backend`, y lo mismo con `aplicarCarniceria.js` (hechas el 2026-12-28) y `aplicarVendeCarne.js` (falta).
 - Pendiente:
-  1. Subir d9c8b65 y a4d8a65 con `.\deploy\armar-paquete.ps1 -Subir`. La migración `aplicarCatalogoSugerencias.js` crea solo `catalogo_referencia_descartes`.
+  1. (Hecho el 2026-12-28) d9c8b65 y a4d8a65 ya están en el VPS, con `catalogo_referencia_descartes`.
   2. El súper tiene que estar subido con su commit de98be4 (lo hace la sesión del súper).
   3. En el VPS, generar una sola clave y ponerla en los dos `.env`. El dueño corre:
      ```

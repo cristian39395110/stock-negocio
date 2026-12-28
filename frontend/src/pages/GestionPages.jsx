@@ -147,6 +147,7 @@ function MenuMas({ f, abrir, reactivar, busy }) {
       {f.estadoSuscripcion !== 'CANCELADA' && item(f.estadoSuscripcion === 'PRUEBA' ? 'Sumar días de prueba' : 'Otorgar días', () => abrir('dias', f))}
       {item('Cambiar fecha de fin', () => abrir('fecha', f))}
       {item('Cambiar rubro', () => abrir('rubro', f))}
+      {f.rubro !== 'carniceria' && item(f.vendeCarne ? 'Sacarle la parte de carne' : 'También vende carne', () => abrir('carne', f))}
       {item('Cambiar clave del dueño', () => abrir('clave', f))}
       {f.latitud && f.longitud && item('Ver ubicación en el mapa', () => window.open(`https://www.google.com/maps?q=${f.latitud},${f.longitud}`, '_blank', 'noopener'))}
       <div className="adm-menu-separador" role="separator" />
@@ -231,6 +232,7 @@ function AccionNegocio({ accion, planes, action, cerrar }) {
       dias: () => action.run(`${base}/dias-adicionales`, { dias: Number(d.dias), motivo: d.motivo || 'Días otorgados desde el panel' }),
       fecha: () => action.run(`${base}/vencimiento`, { fecha: d.fecha }, 'PUT'),
       rubro: () => action.run(`${base}/rubro`, { rubro: d.rubro }, 'PUT'),
+      carne: () => action.run(`${base}/vende-carne`, { vendeCarne: !f.vendeCarne }, 'PUT'),
       clave: () => action.run(`${base}/clave-dueno`, { password: d.password }, 'PUT'),
       suspender: () => action.run(`${base}/estado`, { nuevoEstado: 'SUSPENDIDA', motivo: d.motivo || 'Suspensión desde el panel de administración' }, 'PUT'),
       baja: () => action.run(`${base}/baja`, { motivo: d.motivo || '' })
@@ -238,8 +240,8 @@ function AccionNegocio({ accion, planes, action, cerrar }) {
     const r = await pedidos[tipo]();
     if (r?.ok) cerrar();
   }
-  const titulos = { pago: 'Registrar pago', plan: 'Cambiar plan o precio', dias: f.estadoSuscripcion === 'PRUEBA' ? 'Sumar días de prueba' : 'Otorgar días', fecha: 'Cambiar fecha de fin', rubro: 'Cambiar rubro', clave: 'Cambiar clave del dueño', suspender: 'Suspender negocio', baja: 'Dar de baja' };
-  const botones = { pago: 'Registrar pago', clave: 'Cambiar clave', suspender: 'Suspender', baja: 'Dar de baja' };
+  const titulos = { pago: 'Registrar pago', plan: 'Cambiar plan o precio', dias: f.estadoSuscripcion === 'PRUEBA' ? 'Sumar días de prueba' : 'Otorgar días', fecha: 'Cambiar fecha de fin', rubro: 'Cambiar rubro', carne: f.vendeCarne ? 'Sacarle la parte de carne' : 'También vende carne', clave: 'Cambiar clave del dueño', suspender: 'Suspender negocio', baja: 'Dar de baja' };
+  const botones = { carne: f.vendeCarne ? 'Sacar' : 'Darle acceso', pago: 'Registrar pago', clave: 'Cambiar clave', suspender: 'Suspender', baja: 'Dar de baja' };
   return <Modal titulo={titulos[tipo]} subtitulo={`${f.nombre} · ${f.suscripcion?.planNombre || 'Sin plan'} · ${money(f.precioMensual)} / mes`} onClose={cerrar}>
     <ErrorMessage error={action.error} />
     <form className="adm-modal-cuerpo" style={{ padding: 0 }} onSubmit={enviar}>
@@ -262,6 +264,9 @@ function AccionNegocio({ accion, planes, action, cerrar }) {
       </div><p className="adm-ayuda">Si ponés una fecha pasada, entra en los 2 días para pagar o se bloquea.</p></>}
       {tipo === 'rubro' && <><label>Rubro<select name="rubro" defaultValue={f.rubro || 'forrajeria'}>{RUBROS.map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}</select></label>
         <p className="adm-ayuda">Solo cambia sugerencias y ejemplos. No toca productos ni ventas. Ahora: <strong>{nombreRubro(f.rubro)}</strong>.</p></>}
+      {tipo === 'carne' && <p className="adm-ayuda">{f.vendeCarne
+        ? <>Deja de ver <strong>Carne</strong> en su menú. No se borra nada: si se la volvés a dar, encuentra todo como estaba.</>
+        : <>Le aparece <strong>Carne</strong> en el menú, para cargar medias reses y cortes y ver la ganancia. Sigue siendo <strong>{nombreRubro(f.rubro)}</strong> y sus productos y ventas quedan igual. Lo ve al volver a ingresar.</>}</p>}
       {tipo === 'clave' && <><p className="adm-ayuda">Usuario para entrar: <strong>{f.usuarios?.find(u => u.rol === 'dueño')?.usuario || '—'}</strong>. La contraseña anterior deja de funcionar en el momento.</p>
         <Field name="password" title="Contraseña nueva (mínimo 8)" type="text" minLength="8" required autoComplete="off" /></>}
       {tipo === 'suspender' && <><p className="adm-ayuda">Se <strong>bloquea en el momento</strong>: puede ver su historial y cerrar la caja, pero no vender. Lo volvés a habilitar con <strong>Más → Reactivar</strong>.</p>
@@ -600,7 +605,7 @@ export function AdminPage() {
         {visibles.length ? <table className="adm-tabla">
           <thead><tr><th>Negocio</th><th>Plan</th><th>Estado</th><th>Pagado hasta</th><th>Uso</th><th className="adm-col-acciones"><span style={oculto}>Acciones</span></th></tr></thead>
           <tbody>{visibles.map(f => <tr key={f.id} className={f.estadoSuscripcion === 'CANCELADA' ? 'adm-fila-baja' : ''}>
-            <td data-label="Negocio"><span className="adm-principal">{f.nombre}{f.numeroPrueba > 1 && <span className="prm-etiqueta">{f.numeroPrueba}.ª prueba</span>}</span><span className="adm-secundario">{nombreRubro(f.rubro)} · desde {soloFecha(f.fechaInicio)}{f.promotor ? ` · Promotor: ${f.promotor.nombre}` : ''}</span></td>
+            <td data-label="Negocio"><span className="adm-principal">{f.nombre}{f.numeroPrueba > 1 && <span className="prm-etiqueta">{f.numeroPrueba}.ª prueba</span>}</span><span className="adm-secundario">{nombreRubro(f.rubro)}{f.vendeCarne && f.rubro !== 'carniceria' ? ' + Carne' : ''} · desde {soloFecha(f.fechaInicio)}{f.promotor ? ` · Promotor: ${f.promotor.nombre}` : ''}</span></td>
             <td data-label="Plan"><span className="adm-principal">{f.suscripcion?.planNombre || '—'}</span><span className="adm-secundario">{money(f.precioMensual)} / mes</span></td>
             <td data-label="Estado"><EstadoSuscripcion estado={f.estadoSuscripcion} /></td>
             <td data-label="Pagado hasta"><Vencimiento f={f} /></td>

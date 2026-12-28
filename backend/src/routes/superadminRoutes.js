@@ -14,6 +14,7 @@ router.put("/forrajerias/:id/estado", superadminController.cambiarEstadoManual);
 router.post("/forrajerias/:id/dias-adicionales", superadminController.otorgarDiasAdicionales);
 router.put("/forrajerias/:id/precio", superadminController.actualizarPrecioPlan);
 router.put("/forrajerias/:id/rubro", superadminController.cambiarRubro);
+router.put("/forrajerias/:id/vende-carne", superadminController.cambiarVendeCarne);
 router.get("/dashboard", superadminController.metricasDashboard);
 router.post("/forrajerias/:id/baja", superadminController.darDeBaja);
 router.post("/forrajerias/:id/reactivar", superadminController.reactivar);

@@ -1,7 +1,16 @@
 const router = require('express').Router();
 const permitirRoles = require('../middlewares/permitirRoles');
+const { Forrajeria } = require('../models');
 const s = require('../services/carniceriaService');
 router.use(require('../middlewares/autenticar'), require('../middlewares/tenantMiddleware'), require('../middlewares/suscripcionMiddleware'));
+// Solo carnicerías, o negocios de otro rubro a los que el superadmin les dio la parte de carne.
+router.use(async (req, res, next) => {
+  try {
+    const f = await Forrajeria.findByPk(req.forrajeriaId || 0, { attributes: ['rubro', 'vendeCarne'] });
+    if (f && (f.rubro === 'carniceria' || f.vendeCarne)) return next();
+    res.status(403).json({ ok: false, codigo: 'SIN_CARNE', mensaje: 'Este negocio no tiene la parte de carne.' });
+  } catch (e) { next(e); }
+});
 const h = (fn, mensaje) => async (req, res) => {
   try { const r = await fn(req); res.json({ ok: true, ...(mensaje ? { mensaje } : {}), resultado: r ?? null }); }
   catch (e) { res.status(400).json({ ok: false, mensaje: e.message }); }

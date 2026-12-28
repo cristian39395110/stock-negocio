@@ -19,6 +19,8 @@ const Forrajeria = sequelize.define(
       allowNull: false,
       defaultValue: "forrajeria"
     },
+    // Acceso a "Carne" para un negocio de otro rubro. Lo da el superadmin (migración aplicarVendeCarne.js).
+    vendeCarne: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     cuit: {
       type: DataTypes.STRING(30),
       allowNull: true

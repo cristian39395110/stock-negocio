@@ -73,6 +73,7 @@ const login = async (req, res) => {
               id: user.forrajeria.id,
               nombre: user.forrajeria.nombre,
               rubro: user.forrajeria.rubro,
+              vendeCarne: !!user.forrajeria.vendeCarne,
               estadoSuscripcion: user.forrajeria.estadoSuscripcion,
               fechaVencimiento: user.forrajeria.fechaVencimiento,
               fechaLimiteTolerancia: user.forrajeria.fechaLimiteTolerancia

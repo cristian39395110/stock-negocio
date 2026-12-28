@@ -9,3 +9,4 @@ aplicarCatalogoReferencia.js
 aplicarCatalogoSugerencias.js
 aplicarModoFacil.js
 aplicarCarniceria.js
+aplicarVendeCarne.js

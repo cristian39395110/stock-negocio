@@ -90,11 +90,25 @@ const uuid = () => crypto.randomUUID(), cerca = (a, b, t = 0.05, m) => assert.ok
   assert.equal((await b.d('/carniceria/cortes', 'POST', { clave: uuid(), mediaResId: dos.id, productoId: nalga.productoId, kilos: '1' })).status, 400);
   // Anular devuelve la carne.
   const venta = await M.Venta.findOne({ where: { forrajeriaId: c.t.id } }); q = await c.d(`/ventas/${venta.id}/anular`, 'POST', { motivo: 'prueba', devoluciones: {} }); assert.ok(q.ok, JSON.stringify(q)); assert.equal((await c.bien('/carniceria/resumen')).vendido, '0.00');
+  // "También vende carne": lo da y lo saca solo el superadmin; el negocio sigue con su rubro.
+  const al = await negocio(); await al.t.update({ rubro: 'almacen' });
+  const cerrado = async n => { for (const [quien, ruta, m, cuerpo] of [[n.d, '/carniceria'], [n.v, '/carniceria'], [n.d, '/carniceria/modo', 'PUT', { modo: 'junto' }]]) { const z = await quien(ruta, m, cuerpo); assert.deepEqual([z.status, z.codigo], [403, 'SIN_CARNE']); } };
+  await cerrado(al);
+  const ad = `admin-${uuid().slice(0, 6)}`; await M.Usuario.create({ forrajeriaId: null, nombre: 'Admin', usuario: ad, passwordHash: await bcrypt.hash('clave-prueba', 4), rol: 'superadmin' });
+  const tk = (await pedir('', '/auth/login', 'POST', { usuario: ad, password: 'clave-prueba' })).token, dar = (n, vendeCarne, quien) => (quien || ((...x) => pedir(tk, ...x)))(`/superadmin/forrajerias/${n.t.id}/vende-carne`, 'PUT', { vendeCarne });
+  assert.equal((await dar(al, true, al.d)).status, 403, 'el dueño no se lo puede dar solo'); assert.equal((await dar(al, true, al.v)).status, 403); await cerrado(al);
+  assert.equal((await dar(al, 'si')).status, 400); assert.equal((await dar(a, true)).status, 400, 'una carnicería ya la tiene');
+  assert.ok((await dar(al, true)).ok); const yo = (await al.d('/auth/me')).usuario.forrajeria; assert.deepEqual([yo.rubro, yo.vendeCarne], ['almacen', true]);
+  await al.bien('/carniceria/modo', 'PUT', { modo: 'junto' }); await al.bien('/carniceria/cortes', 'PUT', { cortes: lista }); await al.bien('/carniceria/reses', 'POST', { ...res, clave: uuid() });
+  assert.ok((await al.vender(await corte(al, 'Asado'), 2)).ok); assert.equal((await al.v('/carniceria')).status, 200);
+  assert.ok((await dar(al, false)).ok); await cerrado(al); assert.ok((await dar(al, true)).ok); assert.equal((await al.bien('/carniceria')).kilosCarne, '73.000', 'al volver a darla está todo');
+  assert.equal(await M.Auditoria.count({ where: { forrajeriaId: al.t.id, accion: 'CAMBIAR_VENDE_CARNE' } }), 3);
   server.close();
   // La migración: se corre dos veces y crea lo mismo que usa el programa.
   for (const t of ['carniceria_cortes', 'carniceria_reses', 'carniceria_config']) await db.query(`DROP TABLE ${t}`);
   const correr = () => execFileSync(process.execPath, ['scripts/aplicarCarniceria.js', '--aplicar'], { cwd: require('path').resolve(__dirname, '..'), encoding: 'utf8' }); assert.match(correr(), /Listo/); assert.match(correr(), /ya estaba/);
+  await db.query('ALTER TABLE forrajerias DROP COLUMN vendeCarne'); const correrVende = () => execFileSync(process.execPath, ['scripts/aplicarVendeCarne.js', '--aplicar'], { cwd: require('path').resolve(__dirname, '..'), encoding: 'utf8' }); assert.match(correrVende(), /Listo/); assert.match(correrVende(), /ya estaba/); assert.equal((await M.Forrajeria.findByPk(al.t.id)).vendeCarne, false);
   const f = { forrajeriaId: 1, usuarioId: 1, clave: uuid() }, m = await M.MediaRes.create({ ...f, numero: 1, modo: 'partes', kilos: 1, costoPagado: 1, merma: 0, estado: 'colgada' }), k = await M.MediaResCorte.create({ ...f, mediaResId: m.id, productoId: 1, kilos: 1, costoKilo: 1 }), g = await M.CarniceriaConfig.create({ forrajeriaId: 1, modo: 'partes' });
   for (const z of [m, k, g]) { await z.reload(); await z.destroy(); }
-  console.log('OK carnicería: tres formas de trabajar, costos que cierran, vendedor sin costos, negocios separados y migración repetible.');
+  console.log('OK carnicería: tres formas de trabajar, costos que cierran, vendedor sin costos, negocios separados, "También vende carne" solo por el superadmin y migraciones repetibles.');
 })().then(() => 0, e => { console.error(e); return 1; }).then(async c => { await db.close(); process.exit(c); });
