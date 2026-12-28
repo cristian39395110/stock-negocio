@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Ellipsis, History, MessageCircle, Minus, Pencil, Plus, Printer, Receipt, Scale, ScanLine, Search, ShoppingCart, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Ellipsis, History, MessageCircle, Minus, Pencil, Plus, Printer, Receipt, Scale, ScanLine, Scissors, Search, ShoppingCart, Trash2, X } from 'lucide-react';
 import ImagenProducto from '../ImagenProducto';
-import { iconoProducto } from './iconoProducto';
+import { colorProducto, iconoProducto } from './iconoProducto';
 import PagoEfectivo, { VueltoEfectivo } from '../PagoEfectivo';
 import { cantidad as formatoNumero } from '../ComercioUI';
 import { nombreProducto } from '../../services/productoDescripcion';
 import { esSuelto, formatoCantidad, textoSuelto } from '../../services/ventaFraccionada';
 import { enlaceWhatsApp, imprimirTicket } from '../../services/ticketVenta';
+import { nombreRes } from '../../services/carniceria';
 import { mensajeFacil, pesos, textoQuedan } from '../../services/mensajesFaciles';
 
 const COMO_PAGA = {
@@ -30,14 +31,14 @@ function usePantallaAncha() {
 /** Foto entera del producto; si no hay, un ícono según lo que es. */
 function FotoProductoFacil({ producto }) {
   const Icono = iconoProducto(producto);
-  return <ImagenProducto src={producto.imagen} className="mf-p-foto" alternativa={<span className="mf-p-foto mf-p-icono" aria-hidden="true"><Icono size={40} /></span>} />;
+  return <ImagenProducto src={producto.imagen} className="mf-p-foto" alternativa={<span className={`mf-p-foto mf-p-icono mf-t-${colorProducto(producto)}`} aria-hidden="true"><Icono size={40} /></span>} />;
 }
 
 /**
  * Tarjeta de un producto. Si se vende de una sola forma, toda la tarjeta agrega; si no, un botón por forma
  * ("Por kilo $1.400" y "Bolsa $19.200").
  */
-function TarjetaProducto({ producto: p, onElegir }) {
+function TarjetaProducto({ producto: p, onElegir, colgada, onCortar }) {
   const formas = (p.presentaciones || []).filter(pr => pr.activo !== false), hay = Number(p.stock) > 0;
   const sueltas = formas.filter(pr => esSuelto(p, pr));
   const datos = pr => {
@@ -51,6 +52,15 @@ function TarjetaProducto({ producto: p, onElegir }) {
   };
   const etiqueta = pr => `Agregar ${nombreProducto(p)} - ${pr.nombre}`;
   const arriba = <span className="mf-p-arriba"><FotoProductoFacil producto={p} /><span className="mf-p-texto"><b>{nombreProducto(p)}</b><span>{textoQuedan(p)}</span></span></span>;
+  // Carnicería: el corte se terminó, pero hay una media res colgada de donde sacarlo.
+  if (colgada) {
+    return (
+      <button type="button" className="mf-producto mf-producto-entero mf-sin-cortar" onClick={() => onCortar(p)}>
+        <span className="mf-p-arriba"><FotoProductoFacil producto={p} /><span className="mf-p-texto"><b>{nombreProducto(p)}</b><span>Sin cortar. Hay en {nombreRes(colgada)}</span></span></span>
+        <span className="mf-p-precio"><strong>Sacar y pesar</strong> <Scissors size={26} aria-hidden="true" /></span>
+      </button>
+    );
+  }
   if (formas.length === 1) {
     const d = datos(formas[0]);
     return (
@@ -179,7 +189,7 @@ export default function VentaFacil({ v }) {
         <div className="mf-medios" role="group" aria-label="Medio de pago">
           {v.medios.map(([id, texto]) => {
             const Icono = v.iconoMedio[id];
-            return <button key={id} type="button" aria-pressed={medio === id} className={`mf-btn${medio === id ? ' mf-elegido' : ''}`} onClick={() => v.setMedio(id)}><Icono size={28} aria-hidden="true" /> {texto}</button>;
+            return <button key={id} type="button" aria-pressed={medio === id} data-medio={id} className={`mf-btn${medio === id ? ' mf-elegido' : ''}`} onClick={() => v.setMedio(id)}><Icono size={28} aria-hidden="true" /> {texto}</button>;
           })}
         </div>
         {medio === 'efectivo' && <div className="mf-tarjeta"><PagoEfectivo pago={v.pagoEfectivo} onCambiar={v.setPagoEfectivo} totalCentavos={v.totalCentavos} titulo="¿Con cuánto paga?" /><VueltoEfectivo resultado={v.resultadoEfectivo} /></div>}
@@ -230,12 +240,13 @@ export default function VentaFacil({ v }) {
         <section aria-label="Productos">
           <h2>{v.q.trim() ? 'Encontré esto' : 'Tus productos'}</h2>
           <div className="mf-productos">
-            {v.visible.slice(0, cuantos).map(p => <TarjetaProducto key={p.id} producto={p} onElegir={(x, pr) => (pr.permiteDecimal ? v.fraccionar(x, pr) : v.add(x, pr))} />)}
+            {v.visible.slice(0, cuantos).map(p => <TarjetaProducto key={p.clave || p.id} producto={p} colgada={v.sinCortar(p)} onCortar={v.cortar} onElegir={(x, pr) => (pr.permiteDecimal ? v.fraccionar(x, pr) : v.add(x, pr))} />)}
           </div>
           {!v.visible.length && <p className="mf-aviso">No lo encontré. Probá con otra palabra del nombre.</p>}
         </section>
         <div className="mf-botones">
           {v.visible.length > cuantos && <button type="button" className="mf-btn" onClick={() => setCuantos(c => c + 12)}><Plus size={26} aria-hidden="true" /> Mostrar más productos</button>}
+          {v.puedeCortar && <button type="button" className="mf-btn" onClick={() => v.cortar(null)}><Scissors size={26} aria-hidden="true" /> Sacar un corte</button>}
           <button type="button" className="mf-btn" onClick={v.verHechas}><History size={26} aria-hidden="true" /> Ver las ventas hechas</button>
         </div>
       </div>

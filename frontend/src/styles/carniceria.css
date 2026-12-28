@@ -1,0 +1,30 @@
+/* Carnicería (los dos modos). En modo fácil la letra y los botones los agranda modoFacil.css. */
+.cn { display: grid; gap: 16px; } .cn .panel { margin: 0; } .cn > *, .cn-tarjeta > * { min-width: 0; }
+.cn-titulo { display: flex; align-items: center; gap: 10px; } .cn-titulo svg { color: #b3403c; }
+.cn-tarjeta { display: grid; gap: 14px; align-content: start; } .cn-tarjeta h2 { margin: 0; } .cn-tarjeta p { margin: 0; }
+.cn-tarjeta > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.cn-tarjeta ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 0 28px; margin: 0; padding: 0; list-style: none; }
+.cn-tarjeta li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-content: start; padding: 9px 0; border-top: 1px solid #f0dcd8; } .cn-tarjeta li small { grid-column: 1 / -1; color: #57534e; }
+.cn-formas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.cn-formas button { display: grid; gap: 6px; align-content: start; padding: 18px; border: 0; border-radius: 16px; background: #fdeeeb; color: #2b1512; font: inherit; text-align: left; } .cn-formas button:nth-child(2) { background: #fdf3dc; } .cn-formas button:nth-child(3) { background: #e6f0fd; }
+.cn-formas button:hover { filter: brightness(.97); } .cn-formas button[aria-pressed='true'] { box-shadow: inset 0 0 0 3px #b3403c; } .cn-formas svg { color: #b3403c; } .cn-formas strong { font-size: 18px; }
+.cn-pestanas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cn-pestanas button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 14px; background: #fdeeeb; color: #6d221f; font: inherit; font-weight: 700; line-height: 1.2; } .cn-pestanas button[aria-pressed='true'] { background: #9c332f; color: #fff; }
+.cn-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; align-items: end; } .cn-campos label, .cn-ventana label { display: grid; gap: 6px; font-weight: 700; } .cn-campos :is(input, select), .cn-ventana :is(input, select) { width: 100%; min-height: 48px; font-size: 18px; }
+.cn-botones { display: flex; flex-wrap: wrap; gap: 10px; }
+.cn-cortes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px 24px; } .cn-cortes > div { display: grid; grid-template-columns: minmax(0, 1fr) 130px; gap: 8px; } .cn-cortes input { width: 100%; min-height: 44px; }
+.cn-pesos { position: relative; } .cn-pesos i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-style: normal; font-weight: 700; } .cn .cn-pesos input { padding-left: 28px; font-weight: 700; }
+.cn-barra { display: flex; height: 26px; overflow: hidden; border-radius: 8px; background: #e7e5e4; } .cn-barra i { background: #b3403c; } .cn-barra .cn-merma { background: #e9b9a8; }
+.cn-reses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; } .cn-reses:empty { display: none; }
+.cn-quedan { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; background: #fdeeeb; font-weight: 700; } .cn-quedan strong { font-size: 32px; line-height: 1.1; }
+.cn-cuenta { display: grid; gap: 4px; margin: 0; } .cn-cuenta > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; padding: 10px 14px; border-radius: 12px; } .cn-cuenta dt { font-weight: 700; } .cn-cuenta dd { margin: 0; font-size: 22px; font-weight: 800; }
+.cn-cuenta .cn-gana { background: #dff3e8; color: #064e3b; } .cn-cuenta .cn-pierde { background: #fdeaea; color: #8c1414; } .cn-cuenta > div:last-child dd { font-size: 32px; line-height: 1.1; }
+.cn-periodo { display: flex; align-items: center; gap: 8px; } .cn-periodo select { min-height: 44px; }
+.cn-aviso { display: grid; gap: 12px; } .cn-forma { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.cn-fondo { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 14px; background: rgba(43, 21, 18, .55); }
+.cn-ventana { display: grid; gap: 14px; width: min(480px, 100%); max-height: 94vh; overflow: auto; padding: 20px; border-radius: 18px; background: #fff; color: #1c1917; } .cn-ventana > header { display: flex; align-items: center; justify-content: space-between; } .cn-ventana p, .cn-ventana h2 { margin: 0; }
+.vc-sacar-corte { margin: 10px 0 0; }
+@media (max-width: 600px) { .cn-pestanas button { flex-direction: column; gap: 4px; padding: 8px 4px; } }
+.modo-facil .workspace :is(.cn-cuenta dd, .cn-formas strong) { font-size: 20px !important; } .modo-facil .workspace :is(.cn-quedan strong, .cn-cuenta > div:last-child dd) { font-size: 40px !important; }
+.modo-facil .workspace .cn-quedan { background: #fdeeeb; }
+.modo-facil .workspace .cn :is(input, select) { border-radius: 14px; font-size: 18px !important; } .modo-facil .cn-cortes > div { grid-template-columns: minmax(0, 1fr) 140px; }

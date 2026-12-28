@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, ArrowLeftRight, Banknote, Box, Calendar, CheckCircle2, Clock, Coins, CreditCard, History, LayoutGrid, List, Lock, LockOpen,
-  Maximize2, MessageCircle, Minimize2, Minus, MoreHorizontal, NotebookPen, Pencil, Plus, Printer, Receipt, Scale, ScanLine, ShoppingCart, Smartphone,
+  Maximize2, MessageCircle, Minimize2, Minus, MoreHorizontal, NotebookPen, Pencil, Plus, Printer, Receipt, Scale, ScanLine, Scissors, ShoppingCart, Smartphone,
   Trash2, Wallet, Wifi, WifiOff, X
 } from 'lucide-react';
 import { nombreProducto, coincideProducto } from '../services/productoDescripcion';
@@ -41,6 +41,8 @@ import { pesos } from '../services/mensajesFaciles';
 import { enlaceWhatsApp, imprimirTicket, textoLinea } from '../services/ticketVenta';
 import { datosTransferencia, estadoMercadoPago } from '../services/cobros';
 import { esSuelto, etiquetaUnidad, formatoCantidad, porImporte, precioLinea, sumarCantidades, textoSuelto } from '../services/ventaFraccionada';
+import { dondeHay, separarCortes, useCarniceria } from '../services/carniceria';
+import SacarCorte from '../components/SacarCorte';
 import { configBalanza, esPlu, leerEtiqueta } from '../services/balanza';
 import ConfigBalanza from '../components/ConfigBalanza';
 import ClaveDueno from '../components/ClaveDueno';
@@ -227,7 +229,7 @@ export default function VentasComercioPage() {
   function enfocarBuscador() {
     if (escaneoMovilRef.current || window.matchMedia?.('(pointer: coarse)').matches) return;
     requestAnimationFrame(() => {
-      if (fraccionRef.current) return; // se abrió la ventana de peso: el cursor queda ahí
+      if (fraccionRef.current || cortandoRef.current) return; // se abrió la ventana de peso: el cursor queda ahí
       buscadorRef.current?.focus({ preventScroll: true });
       buscadorRef.current?.select();
     });
@@ -238,7 +240,20 @@ export default function VentasComercioPage() {
   const [permisoOffline, setPermisoOffline] = useState(() => permisoVigente(usuario));
   // Sin internet se vende con la última copia del catálogo guardada en este dispositivo.
   const copiaCatalogo = !catalogo.data?.productos ? catalogoGuardado(usuario) : null;
-  const products = catalogo.data?.productos || copiaCatalogo?.productos || [];
+  const products = separarCortes(catalogo.data?.productos || copiaCatalogo?.productos || []);
+  // Carnicería que pesa cada corte: si no queda, se saca de la media res colgada sin salir de la venta.
+  const carniceria = useCarniceria();
+  const puedeCortar = online && carniceria.datos?.modo === 'partes' && carniceria.colgadas.length > 0;
+  const [cortando, setCortandoEstado] = useState(null), cortandoRef = useRef(null);
+  function setCortando(valor) { cortandoRef.current = valor; setCortandoEstado(valor); }
+  async function corteListo({ productoId }) {
+    const pedido = cortandoRef.current?.productoId;
+    const [r] = await Promise.all([catalogo.load(), carniceria.cargar()]);
+    setCortando(null);
+    // Se tocó ese corte para venderlo: sigue con el peso que lleva el cliente.
+    const p = pedido === productoId && r?.productos.find(x => x.id === productoId);
+    if (p) setFraccion({ producto: p, presentacion: p.presentaciones[0] });
+  }
 
   useEffect(() => {
     if (catalogo.data?.productos) guardarCatalogo(usuario, catalogo.data.productos);
@@ -461,7 +476,8 @@ export default function VentasComercioPage() {
   // Devuelve true si agregó el producto o si abrió la ventana para preguntar el peso.
   function scan(codigo) {
     const code = String(codigo || '').trim();
-    if (!code) return false;
+    // Con la ventana de "Sacar un corte" abierta no se agrega nada a la venta.
+    if (!code || cortandoRef.current) return false;
     const found = buscarPorCodigo(code);
 
     // Con la ventana de peso abierta no se agrega nada más: primero hay que terminar ese producto.
@@ -818,7 +834,7 @@ export default function VentasComercioPage() {
     if (medio === 'mercado_pago' && online && mpCobros.vinculado) { setCobro({ tipo: 'mercado_pago', monto: total }); return; }
     sell();
   }
-  confirmarRef.current = () => { if (puedeConfirmar && !pedirClave && !fraccion && (!modoFacil || paso === 'confirmar')) iniciarCobro(); };
+  confirmarRef.current = () => { if (puedeConfirmar && !pedirClave && !fraccion && !cortando && (!modoFacil || paso === 'confirmar')) iniciarCobro(); };
   useEffect(() => {
     const tecla = e => {
       if (e.key === 'F12') {
@@ -1396,6 +1412,7 @@ export default function VentasComercioPage() {
   // Ventanas que se abren encima, iguales en los dos modos.
   const ventanas = (
     <>
+      {cortando && <SacarCorte colgadas={carniceria.colgadas} cortes={carniceria.datos.cortes} productoId={cortando.productoId} onListo={corteListo} onCerrar={() => setCortando(null)} />}
       {cobro && (
         <CobroVenta
           tipo={cobro.tipo}
@@ -1466,6 +1483,7 @@ export default function VentasComercioPage() {
           cart, paso, setPaso, medio, setMedio, medios: MEDIOS, iconoMedio, total: Number(quote?.total ?? provisional), totalCentavos, confirmacion, nuevaVenta,
           faltantesLinea, errorVisible: errorVisible || catalogo.error, errorCobro, cajaCerrada, online, busy, bloqueoSinClave,
           calculando: quoting || quote?.signature !== signature,
+          sinCortar: p => (puedeCortar && !(Number(p.stock) > 0) && carniceria.datos.cortes.some(c => c.id === p.id) ? dondeHay(carniceria.colgadas, p.id)[0] || null : null), puedeCortar, cortar: p => setCortando({ productoId: p?.id || null }),
           q, setQ, enterBusqueda, buscadorRef, visible, add, abrirCamara: abrirEscaneoMovil, fraccionar: (producto, presentacion) => setFraccion({ producto, presentacion }),
           pasoCantidad, cambiarCantidad, quitar: index => setCart(rows => rows.filter((_, j) => j !== index)),
           editarPeso: index => setFraccion({ producto: cart[index].producto, presentacion: cart[index].presentacion, index }),
@@ -1629,6 +1647,7 @@ export default function VentasComercioPage() {
       <div className={`sale-layout vc-layout${modoCaja ? ' vc-modo-caja' : ''}`}>
         <section className={modoCaja ? 'panel vc-ticket' : 'panel venta-panel-productos vc-productos'}>
           {barraBusqueda}
+          {puedeCortar && <button type="button" className="btn btn-secondary vc-sacar-corte" onClick={() => setCortando({})}><Scissors size={16} aria-hidden="true" /> Sacar un corte de la media res</button>}
           {panelCelular}
 
           {modoCaja ? (

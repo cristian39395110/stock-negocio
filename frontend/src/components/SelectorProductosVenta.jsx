@@ -66,7 +66,7 @@ function Fila({ producto: p, onAgregar, onFraccionar }) {
           (sinStock ? 'venta-stock-agotado' : stockBajo ? 'venta-stock-bajo' : 'venta-stock-disponible')
         }
       >
-        {sinStock ? 'Sin stock' : `Stock: ${cantidad(p.stock)} ${p.unidadBase}`}
+        {sinStock ? 'Sin stock' : `${p.esCorte ? 'Carne en total' : 'Stock'}: ${cantidad(p.stock)} ${p.unidadBase}`}
       </div>
 
       <div
@@ -153,7 +153,7 @@ export default function SelectorProductosVenta({
     <div className={`venta-selector-nuevo venta-vista-${vista}`}>
       {productos.map(p => (
         <Fila
-          key={p.id}
+          key={p.clave || p.id}
           producto={p}
           onAgregar={onAgregar}
           onFraccionar={onFraccionar}

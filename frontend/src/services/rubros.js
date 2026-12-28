@@ -9,6 +9,7 @@ export const RUBROS = [
   { id: 'kiosco', nombre: 'Kiosco' },
   { id: 'verduleria', nombre: 'Verdulería' },
   { id: 'fiambreria', nombre: 'Fiambrería' },
+  { id: 'carniceria', nombre: 'Carnicería' },
   { id: 'otro', nombre: 'Otro rubro' }
 ];
 
@@ -87,6 +88,17 @@ const CONFIG = {
       simple: 'Ejemplo: jamón cocido a $14.000 el kilo; llevando 1 kilo, $12.500. Si lleva el doble, se aplica dos veces.',
       simpleNombre: 'Ej.: 1 kg de jamón cocido $12.500',
       combo: 'Ejemplo: 250 g de jamón + 250 g de queso + 1 pan lactal por $8.000. Si el carrito tiene el doble, se aplica dos veces; lo que sobra va a precio normal.'
+    }
+  },
+  carniceria: {
+    categorias: ['Carnicería', 'Embutidos', 'Pollo', 'Achuras', 'Almacén', 'Varios'],
+    tipos: ['bolsa', 'unidad', 'pack', 'liquido', 'metro'],
+    ejemploNombre: 'Ej.: Chorizo, Pata y muslo',
+    textosTipo: { bolsa: { titulo: 'Por kilo', detalle: 'Se vende por peso' } },
+    promo: {
+      simple: 'Ejemplo: picada a $7.000 el kilo; llevando 2 kilos, $13.000. Si lleva el doble, se aplica dos veces.',
+      simpleNombre: 'Ej.: 2 kg de picada $13.000',
+      combo: 'Ejemplo: 1 kg de asado + 1 kg de chorizo + 1 bolsa de carbón por $19.000. Si el carrito tiene el doble, se aplica dos veces; lo que sobra va a precio normal.'
     }
   },
   otro: {

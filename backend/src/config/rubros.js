@@ -106,6 +106,16 @@ const RUBROS = {
       unidad('Manteca 200 g', 'Lácteos', 1500, 2300, 12)
     ]
   },
+  carniceria: {
+    nombre: 'Carnicería',
+    categorias: ['Carnicería', 'Embutidos', 'Pollo', 'Achuras', 'Almacén', 'Varios'],
+    ejemplos: [
+      suelto('Chorizo', 'Embutidos', 5000, 8000, 10),
+      suelto('Morcilla', 'Embutidos', 4000, 6500, 6),
+      suelto('Pata y muslo', 'Pollo', 2500, 4000, 15),
+      unidad('Carbón 4 kg', 'Varios', 2500, 4000, 10)
+    ]
+  },
   otro: {
     nombre: 'Otro rubro',
     categorias: ['General'],
@@ -116,7 +126,12 @@ const RUBROS = {
   }
 };
 
+// Carnicería: categoría del producto que junta toda la carne de media res (cada corte es una forma de venta con su
+// precio) y categoría de los cortes que llevan su propio stock. El frontend usa las mismas (services/carniceria.js).
+const CATEGORIA_CARNE_JUNTA = 'Carne por cortes';
+const CATEGORIA_CORTES = 'Carnicería';
+
 const RUBRO_POR_DEFECTO = 'forrajeria';
 const esRubro = id => Object.prototype.hasOwnProperty.call(RUBROS, id);
 
-module.exports = { RUBROS, RUBRO_POR_DEFECTO, esRubro };
+module.exports = { CATEGORIA_CARNE_JUNTA, CATEGORIA_CORTES, RUBROS, RUBRO_POR_DEFECTO, esRubro };

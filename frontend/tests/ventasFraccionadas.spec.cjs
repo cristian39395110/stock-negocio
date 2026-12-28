@@ -290,9 +290,9 @@ test('dueño: historial en pestaña, detalle con gramos y precio modificado, anu
   await expect(page.getByRole('tab', { name: /Historial/ })).toHaveAttribute('aria-selected', 'true');
 
   // Por defecto: hoy, paginado de a 20.
+  await expect(page.locator('.hv-fila')).toHaveCount(4); // espera la respuesta antes de mirar qué se pidió
   const ultima = consultas[consultas.length - 1];
   expect(ultima.pagina).toBe('1'); expect(ultima.porPagina).toBe('20'); expect(ultima.desde).toBeTruthy();
-  await expect(page.locator('.hv-fila')).toHaveCount(4);
   await expect(page.getByRole('button', { name: 'Venta 43' })).toContainText('Anulada por Dueño');
   await expect(page.getByRole('button', { name: 'Venta 42' })).toContainText('Precio modificado');
   await expect(page.getByLabel('Filtrar por vendedor')).toBeVisible();

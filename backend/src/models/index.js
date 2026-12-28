@@ -123,6 +123,7 @@ const CatalogoReferencia=require('./CatalogoReferencia');
 const CatalogoDescarte=require('./CatalogoDescarte');
 
 module.exports = {
+  ...require('./carniceria'),
   CatalogoReferencia,
   CatalogoDescarte,
   PresentacionProducto,CodigoProducto,EnvaseInventario,PromocionItem,

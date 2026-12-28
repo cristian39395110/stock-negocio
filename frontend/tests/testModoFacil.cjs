@@ -1,6 +1,6 @@
 // Modo fácil, "Llegó mercadería", actualizar precios, fotos y permisos del vendedor.
 // Backend real + frontend compilado, contra una base de pruebas. El súper y la IA son simulados: nada sale a internet.
-// Uso: npx vite build && DB_NAME=forrajeria_test_xxx NODE_ENV=test node tests/testModoFacil.cjs [ventas|mercaderia|precios|permisos|pantallas|diseno]
+// Uso: npx vite build && DB_NAME=forrajeria_test_xxx NODE_ENV=test node tests/testModoFacil.cjs [ventas|mercaderia|precios|permisos|pantallas|diseno|carniceria]
 // Sin parte, corre todas. Cada parte usa su propio negocio: se pueden correr a la vez.
 const path = require('path'); process.chdir(path.resolve(__dirname, '../../backend'));
 require('../../backend/node_modules/dotenv').config();
@@ -54,8 +54,8 @@ global.fetch = async (url, o) => {
   const url = `http://127.0.0.1:${server.address().port}`, claveDueno = `clave-${crypto.randomUUID()}`, fecha = new Date(Date.now() + 5 * 86400000);
   const browser = await chromium.launch({ headless: true });
 
-  async function negocio({ facilDueno = true, facilVendedor = true, caja = true } = {}) {
-    const id = crypto.randomUUID().slice(0, 6), t = await M.Forrajeria.create({ nombre: `Almacén Prueba ${id}`, rubro: 'almacen', estadoSuscripcion: 'ACTIVA', fechaVencimiento: fecha, fechaLimiteTolerancia: fecha });
+  async function negocio({ facilDueno = true, facilVendedor = true, caja = true, rubro = 'almacen' } = {}) {
+    const id = crypto.randomUUID().slice(0, 6), t = await M.Forrajeria.create({ nombre: `Almacén Prueba ${id}`, rubro, estadoSuscripcion: 'ACTIVA', fechaVencimiento: fecha, fechaLimiteTolerancia: fecha });
     const hash = await bcrypt.hash(claveDueno, 4), otro = await bcrypt.hash('clave-del-vendedor', 4);
     const dueno = await M.Usuario.create({ forrajeriaId: t.id, nombre: 'Rosa Dueña', usuario: `rosa-${id}`, passwordHash: hash, rol: 'dueño', modoFacil: facilDueno });
     const vendedor = await M.Usuario.create({ forrajeriaId: t.id, nombre: 'Nico', usuario: `nico-${id}`, passwordHash: otro, rol: 'vendedor', modoFacil: facilVendedor });
@@ -344,6 +344,52 @@ global.fetch = async (url, o) => {
       }
       if (flojos.length) { console.log(JSON.stringify(flojos, null, 1)); throw new Error(`${flojos.length} pantallas con letra chica, botones bajos o desborde.`); }
       ok('390, 980 y 1366 px, dueño y vendedor: letra de 18 px o más, botones de 56 px y nada se sale del ancho; textos nuevos en modo normal.');
+    },
+
+    // Carnicería: las tres formas de trabajar, en modo fácil y normal, y sacar un corte en medio de la venta.
+    async carniceria() {
+      const revisar = async (page, nombre, facil) => {
+        await expect(page.getByText('Cargando…')).toHaveCount(0); await page.waitForTimeout(400);
+        const r = await page.evaluate(() => ({ ancho: document.documentElement.scrollWidth - innerWidth, chicos: [...document.querySelectorAll('main *')].filter(e => e.getClientRects().length && [...e.childNodes].some(x => x.nodeType === 3 && x.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 18).map(e => e.innerText),
+          bajos: [...document.querySelectorAll('main :is(button, input, select)')].filter(e => e.getClientRects().length && e.type !== 'checkbox' && e.getBoundingClientRect().height < 55).map(e => e.innerText || e.ariaLabel || e.className), decimales: /\$[\s\d.]*\d,00/.test(document.querySelector('main').innerText) }));
+        assert.ok(r.ancho <= 1, `${nombre}: se sale del ancho`); if (facil) assert.deepEqual([r.chicos, r.bajos, r.decimales], [[], [], false], nombre); await page.foto(nombre);
+      };
+      const precios = async (page, lista) => { for (const [corte, precio] of lista) await page.getByLabel(`Precio por kilo de ${corte}`).fill(precio); await page.boton('Guardar cortes y precios').click(); };
+      const llego = async page => { await page.getByLabel('Kilos que pesó').fill('100'); await page.getByLabel('Cuánto pagué').fill('500.000'); await page.getByLabel('Merma que calculo (kilos)').fill('25'); await expect(page.getByText(/Quedan 75 kg para vender\. Cada kilo te sale \$6\.667/)).toBeVisible(); await page.boton('Guardar').click(); await expect(page.getByRole('status').filter({ hasText: 'Guardada' })).toBeVisible(); };
+      const CORTES = [['Asado', '9.000'], ['Cuadrada', '10.500'], ['Nalga', '11000'], ['Puchero', '4000']];
+      const vender = async (page, corte, kilos) => { await page.locator('.mf-producto', { hasText: corte }).click(); await page.locator('.vf-unidades button', { hasText: /^(kg|kilos)$/i }).click(); await page.getByLabel(/^Cantidad en/).fill(kilos); await page.boton('Agregar al carrito').click(); };
+      const cobrar = async page => { await page.boton('Seguir').click(); await page.boton('Seguir').click(); await page.boton('Sí, cobrar').click(); await expect(page.getByText('Listo, venta guardada')).toBeVisible(); };
+      const sinPesar = async ({ dueno, t }) => {
+        const page = await entrar(dueno, { width: 390, height: 844 }); await page.foto('carne-390-inicio');
+        await page.getByRole('link', { name: 'Carne', exact: true }).click(); await expect(page.getByText('¿Cómo comprás la carne?')).toBeVisible(); await revisar(page, 'carne-390-elegir', true);
+        await page.boton('Media res, sin pesar', false).click(); await revisar(page, 'carne-390-cortes', true); await precios(page, CORTES); await llego(page); await llego(page); await expect(page.locator('.cn-quedan strong')).toHaveText('150 kg'); await revisar(page, 'carne-390-junto', true);
+        await page.goto(`${url}/ventas`); await expect(page.locator('.mf-producto')).toHaveCount(4); await expect(page.locator('.mf-producto').first()).toContainText('Quedan 150 kg de carne en total'); await revisar(page, 'carne-390-vender', true);
+        await vender(page, 'Cuadrada', '18'); await expect(page.locator('.mf-total strong')).toHaveText('$189.000'); await cobrar(page);
+        await page.goto(`${url}/carniceria`); await page.boton('Cómo va').click(); await expect(page.locator('.cn-gana')).toContainText('$69.000'); await revisar(page, 'carne-390-va', true);
+        await page.boton('Corregir los kilos').click(); await page.getByLabel('¿Cuántos kilos quedan de verdad?').fill('130,5'); await page.boton('Guardar').click(); await expect(page.getByText('Quedan 130,5 kg de carne')).toBeVisible();
+        assert.equal((await M.DetalleVenta.findOne({ where: { forrajeriaId: t.id } })).nombreProducto, 'Cuadrada'); assert.deepEqual(page.errores, []);
+        // La misma, en modo normal.
+        await dueno.update({ modoFacil: false }); const normal = await entrar(dueno, { width: 1366, height: 768 }); await normal.getByRole('link', { name: 'Carne', exact: true }).click(); await revisar(normal, 'carne-1366-normal', false); await normal.goto(`${url}/ventas`); await expect(normal.getByRole('heading', { name: 'Puchero' })).toBeVisible(); await revisar(normal, 'carne-1366-normal-ventas', false); assert.deepEqual(normal.errores, []);
+      };
+      const pesando = async ({ dueno, vendedor, t }, width, height) => {
+        const w = `carne-${width}`, page = await entrar(dueno, { width, height });
+        await page.goto(`${url}/carniceria`); await page.boton('Media res, pesando', false).click(); await precios(page, CORTES); await llego(page); await llego(page); await expect(page.locator('.cn-reses section')).toHaveCount(2);
+        await page.locator('.cn-reses section', { hasText: 'Media res 1' }).getByRole('button', { name: 'Sacar un corte' }).click(); await page.getByLabel('¿Qué corte?').selectOption({ label: 'Cuadrada' }); await page.getByLabel('¿Cuántos kilos pesó?').fill('9'); await revisar(page, `${w}-sacar`, true); await page.boton('Listo, ya lo pesé').click(); await expect(page.getByText('Entraron 9 kg de Cuadrada')).toBeVisible(); await revisar(page, `${w}-partes`, true);
+        // El vendedor vende toda la cuadrada; la próxima sale de la media res 2, sin irse de la venta.
+        const v = await entrar(vendedor, { width, height }); await v.goto(`${url}/ventas`); await vender(v, 'Cuadrada', '9'); await expect(v.locator('.mf-total strong')).toHaveText('$94.500'); await cobrar(v); await v.boton('Nueva venta').click();
+        const c = v.locator('.mf-producto', { hasText: 'Cuadrada' }); await expect(c).toContainText('Sin cortar. Hay en Media res 2'); await revisar(v, `${w}-sin-cortar`, true); await c.click(); await expect(v.getByLabel('¿De cuál?').locator('option:checked')).toContainText('Media res 2'); await v.getByLabel('¿Cuántos kilos pesó?').fill('9,4'); await v.boton('Listo, ya lo pesé').click();
+        await v.locator('.vf-unidades button', { hasText: /^(kg|kilos)$/i }).click(); await v.getByLabel(/^Cantidad en/).fill('2'); await v.boton('Agregar al carrito').click(); await expect(v.locator('.mf-total strong')).toHaveText('$21.000'); await cobrar(v);
+        await v.goto(`${url}/carniceria`); await expect(v.locator('.cn-reses section')).toHaveCount(2); assert.doesNotMatch(await v.locator('main').innerText(), /\$|ganancia|cost/i); await expect(v.getByRole('button', { name: 'Terminé' })).toHaveCount(0); assert.deepEqual(v.errores, []);
+        await page.reload(); await page.locator('.cn-reses section', { hasText: 'Media res 2' }).getByRole('button', { name: 'Terminé esta media res' }).click(); await expect(page.getByText('Fijate si falta sacar algún corte')).toBeVisible(); await page.boton('Sí, terminé').click(); await expect(page.getByText('El costo de cada corte ya es el real')).toBeVisible(); await expect(page.locator('.cn-reses section', { hasText: 'Media res 2' })).toContainText('90,6 kg de merma'); await revisar(page, `${w}-terminada`, true); assert.equal(await M.MediaRes.count({ where: { forrajeriaId: t.id, estado: 'terminada' } }), 1); assert.deepEqual(page.errores, []);
+      };
+      const sueltos = async ({ dueno }, otro) => {
+        const page = await entrar(dueno, { width: 980, height: 700 }); await page.goto(`${url}/carniceria`); await page.boton('Compro los cortes sueltos', false).click(); await precios(page, CORTES); await expect(page.getByRole('link', { name: 'Cargar lo que llegó' })).toBeVisible(); await revisar(page, 'carne-980-sueltos', false);
+        const p2 = await entrar(otro.dueno); await expect(p2.getByRole('link', { name: 'Llegó mercadería' })).toBeVisible(); await expect(p2.getByRole('link', { name: 'Carne' })).toHaveCount(0); assert.deepEqual([...page.errores, ...p2.errores], []);
+      };
+      // Los negocios, de a uno: varios altas juntas en una base vacía se traban entre sí.
+      const n = []; for (const d of [{ rubro: 'carniceria' }, { rubro: 'carniceria' }, { rubro: 'carniceria' }, { rubro: 'carniceria', facilDueno: false }, {}]) n.push(await negocio(d));
+      await Promise.all([sinPesar(n[0]), pesando(n[1], 980, 535), pesando(n[2], 390, 844), sueltos(n[3], n[4])]);
+      ok('carnicería: sin pesar, pesando cada corte y cortes sueltos; se saca un corte en medio de la venta; el vendedor no ve plata; otros rubros no la ven.');
     },
 
     // Diseño del modo fácil: qué entra en la pantalla con 0, 1 y 8 productos, en los tres tamaños.

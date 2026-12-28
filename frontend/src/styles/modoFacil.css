@@ -225,3 +225,44 @@
 .modo-facil .workspace .lm-pie { border-top: 1px solid #e3e8e6; }
 .modo-facil .workspace .lm-pie p strong { color: #101815; }
 .modo-facil .workspace .fd-vacio .btn-primary { background: #e8ecea; color: #101815; box-shadow: none; }
+
+/* ---- Colores (pedido del dueño, 2026-12-28) ----
+   Cada cosa tiene su color suave y se repite en todas las pantallas. El verde lleno sigue siendo solo el botón
+   principal; el verde oscuro de la barra de arriba es el mismo del menú del modo normal. */
+.shell.modo-facil { background: #eef4f1; }
+.mf-cabecera { background: #143d31; color: #fff; } .modo-facil .mf-cabecera .mf-btn { color: #fff; } .modo-facil .mf-cabecera .mf-btn:hover { background: #22574a; }
+.modo-facil .workspace h1 { color: #143d31; }
+.mf-paso { padding: 4px 14px; border-radius: 99px; background: #d6eae1; color: #0a4a36; }
+/* Inicio */
+.mf-inicio-boton .mf-inicio-icono { color: #fff; }
+.mf-inicio-boton.mf-azul { background: #dfebfe; } .mf-azul .mf-inicio-icono { background: #2563c9; }
+.mf-inicio-boton.mf-ambar { background: #fdefcf; } .mf-ambar .mf-inicio-icono { background: #a85d00; }
+.mf-inicio-boton.mf-lila { background: #ebe4fd; } .mf-lila .mf-inicio-icono { background: #6a42c2; }
+.mf-inicio-boton.mf-rosa { background: #fde3ec; } .mf-rosa .mf-inicio-icono { background: #bc2c64; }
+.modo-facil .workspace .mf-fila > svg:first-child { color: #2563c9; }
+.modo-facil .workspace .mf-inicio-otras .mf-btn > svg { color: #2563c9; } .modo-facil .workspace .mf-inicio-otras .mf-btn:nth-child(4n + 2) > svg { color: #a85d00; } .modo-facil .workspace .mf-inicio-otras .mf-btn:nth-child(4n + 3) > svg { color: #6a42c2; } .modo-facil .workspace .mf-inicio-otras .mf-btn:nth-child(4n) > svg { color: #bc2c64; }
+/* Productos: ícono con el color de su tipo; el precio, sobre verde claro; la segunda forma de venta, sobre celeste. */
+.mf-p-icono { background: #ece9f8; color: #5b3fae; }
+.mf-t-azul { background: #dfebfe; color: #1f55ad; } .mf-t-ambar { background: #fdefcf; color: #8f4f00; } .mf-t-rosa { background: #fde3e6; color: #ab2f3f; } .mf-t-verde { background: #dcf1df; color: #226b34; } .mf-t-marron { background: #f3e6da; color: #7d4a22; } .mf-t-naranja { background: #fee7d8; color: #ac4712; } .mf-t-gris { background: #e6eaee; color: #475569; }
+.modo-facil .workspace :is(.mf-p-precio, .mf-p-formas button) { background: #dcf0e6; color: #07482f; } .modo-facil .workspace .mf-p-formas button:nth-child(n + 2) { background: #dfebfe; color: #183f80; }
+.modo-facil .workspace .mf-p-formas button:disabled, .mf-producto-entero:disabled .mf-p-precio { background: #e9edeb; color: #59655f; }
+.mf-producto.mf-sin-cortar { background: #fff6e2; } .modo-facil .workspace .mf-sin-cortar .mf-p-precio { background: #fbdca0; color: #5c3a00; } .mf-sin-cortar .mf-p-texto > span { color: #5c3a00; }
+.modo-facil .workspace .mf-buscar .mf-btn { background: #dfebfe; color: #183f80; }
+/* Lo que lleva */
+.mf-lleva-cab { background: #143d31; color: #fff; } .modo-facil .workspace .mf-lleva-cab h2 { color: #fff; }
+.mf-lleva-vacio svg { color: #7ba995; } .mf-lleva-pie, .mf-barra-total { background: #e2f2ea; } .mf-total strong { color: #07482f; }
+.modo-facil .workspace .mf-linea-botones .mf-btn:not(.mf-puntos):last-of-type, .modo-facil .workspace .mf-linea-botones .mf-btn:nth-child(2) { background: #fde8e8; color: #8c1d1d; }
+.modo-facil .workspace .mf-linea-botones .mf-btn:first-child, .mf-cantidad { background: #dfebfe; color: #183f80; }
+/* Cómo paga: cada medio con su color */
+.modo-facil .workspace .mf-medios .mf-btn svg { color: #0b6b4f; } .modo-facil .workspace .mf-medios [data-medio='transferencia'] svg { color: #2563c9; } .modo-facil .workspace .mf-medios [data-medio='debito'] svg { color: #6a42c2; } .modo-facil .workspace .mf-medios [data-medio='credito'] svg { color: #bc2c64; } .modo-facil .workspace .mf-medios [data-medio='mercado_pago'] svg { color: #0878a8; } .modo-facil .workspace .mf-medios [data-medio='mixto'] svg { color: #a85d00; } .modo-facil .workspace .mf-medios [data-medio='fiado'] svg { color: #a13a10; }
+.modo-facil .workspace .vc-billetes button { background: #dcf0e6; color: #07482f; } .modo-facil .workspace .vc-efectivo-justo { background: #dfebfe; color: #183f80; }
+.modo-facil .workspace :is(.mf-vuelto strong, .vc-vuelto:not(.vc-vuelto-falta) strong) { color: #07482f; }
+.mf-listo { background: #e2f2ea; }
+/* Caja, Ventas hechas, Fiados y Llegó mercadería */
+.modo-facil .workspace .caja-facil { background: #e2f2ea; } .modo-facil .workspace .caja-facil-hay strong { color: #07482f; }
+.modo-facil .workspace .caja-plegado:nth-of-type(3n + 1) > summary { background: #dfebfe; } .modo-facil .workspace .caja-plegado:nth-of-type(3n + 2) > summary { background: #fdefcf; } .modo-facil .workspace .caja-plegado:nth-of-type(3n) > summary { background: #ebe4fd; } .modo-facil .workspace .caja-plegado { overflow: hidden; } .modo-facil .workspace .caja-plegado[open] > summary { margin-bottom: 14px; }
+.modo-facil .workspace .hv-filtrar > summary { border-radius: var(--mf-r); background: #dfebfe; color: #183f80; }
+.modo-facil .workspace .fd-tarjeta { background: #dfebfe; } .modo-facil .workspace .fd-tarjeta-total { background: #fde8e8; } .modo-facil .workspace .fd-tarjeta:nth-child(3) { background: #fdefcf; }
+.modo-facil .workspace .lm-pie { background: #e2f2ea; } .modo-facil .workspace .lm-pie p strong { color: #07482f; }
+/* Los botones secundarios sobre fondo verde claro van en blanco, para que se vean. */
+.modo-facil .workspace :is(.mf-barra-total, .mf-listo) .mf-btn:not(.mf-btn-principal) { background: #fff; } .modo-facil .workspace .caja-cabecera .btn { background: #fff; box-shadow: var(--mf-sombra); }

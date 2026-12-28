@@ -57,6 +57,7 @@ app.use("/api/suscripciones", suscripcionRoutes);
 app.use("/api/mercadopago", mercadoPagoWebhookRoutes);
 app.use('/api/escaner',require('./routes/escanerRoutes'));
 app.use('/api/cobros-mp', require('./routes/cobrosMpRoutes'));
+app.use('/api/carniceria', require('./routes/carniceriaRoutes'));
 app.use('/api/fiados', require('./routes/cuentaClienteRoutes'));
 app.use('/api/facturacion', require('./routes/facturacionRoutes'));
 // Catálogo de referencia: datos de productos conocidos para completar solos los productos nuevos (sin precios).

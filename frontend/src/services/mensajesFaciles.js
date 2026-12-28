@@ -13,6 +13,7 @@ export const pesos = v => {
 export function textoQuedan(p) {
   const n = Number(p.stock), u = p.unidadBase || '';
   if (!(n > 0)) return 'No queda ninguno';
+  if (p.esCorte) return `Quedan ${n.toLocaleString('es-AR', { maximumFractionDigits: 3 })} kg de carne en total`;
   const plural = n === 1 ? u : { unidad: 'unidades', litro: 'litros', metro: 'metros' }[u] || u;
   return `${n === 1 ? 'Queda' : 'Quedan'} ${n.toLocaleString('es-AR', { maximumFractionDigits: 3 })} ${plural}`.trim();
 }

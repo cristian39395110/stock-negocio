@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Boxes, ChevronDown, ChevronUp, CirclePlus, CreditCard, FileSpreadsheet, FileText, History, LayoutGrid, LogOut, NotebookPen, Receipt, Search, ShoppingCart, Sparkles, Tags, TrendingUp, Truck, Users, Wallet, BarChart3, BadgeCheck
+  Beef, Boxes, ChevronDown, ChevronUp, CirclePlus, CreditCard, FileSpreadsheet, FileText, History, LayoutGrid, LogOut, NotebookPen, Receipt, Search, ShoppingCart, Sparkles, Tags, TrendingUp, Truck, Users, Wallet, BarChart3, BadgeCheck
 } from 'lucide-react';
+import { useEsCarniceria } from '../services/carniceria';
 import { useAuth } from '../context/AuthContext';
 import ModoFacilSwitch from '../components/ModoFacilSwitch';
 
@@ -33,12 +34,16 @@ const OTRAS = [
 export default function InicioFacilPage() {
   const { usuario, esDueno, esSuperadmin, logout } = useAuth();
   const dueno = esDueno || esSuperadmin;
+  // En una carnicería "Carne" va adelante y "Llegó mercadería" pasa a Más opciones.
+  const carne = useEsCarniceria();
+  const principales = carne ? PRINCIPALES.map(p => (p[0] === '/ingreso-mercaderia' ? ['/carniceria', 'Carne', Beef, 'mf-ambar'] : p)) : PRINCIPALES;
+  const otras = carne ? [['/ingreso-mercaderia', 'Llegó mercadería', Truck], ...OTRAS] : OTRAS;
   const [mas, setMas] = useState(false);
   return (
     <div className="mf-pagina">
       <h1>Hola, {String(usuario?.nombre || '').split(' ')[0]}. ¿Qué querés hacer?</h1>
       <nav className="mf-inicio" aria-label="Lo principal">
-        {PRINCIPALES.map(([ruta, texto, Icono, clase]) => (
+        {principales.map(([ruta, texto, Icono, clase]) => (
           <Link key={ruta} to={ruta} className={`mf-inicio-boton ${clase}`}><span className="mf-inicio-icono"><Icono size={clase === 'mf-verde' ? 44 : 32} aria-hidden="true" /></span> <span>{texto}</span></Link>
         ))}
       </nav>
@@ -48,7 +53,7 @@ export default function InicioFacilPage() {
       </div>
       {mas && (
         <nav className="mf-inicio-otras" aria-label="Más opciones">
-          {OTRAS.filter(o => dueno || !o[3]).map(([ruta, texto, Icono]) => <Link key={ruta} to={ruta} className="mf-btn"><Icono size={26} aria-hidden="true" /> {texto}</Link>)}
+          {otras.filter(o => dueno || !o[3]).map(([ruta, texto, Icono]) => <Link key={ruta} to={ruta} className="mf-btn"><Icono size={26} aria-hidden="true" /> {texto}</Link>)}
           <button type="button" className="mf-btn" onClick={logout}><LogOut size={26} aria-hidden="true" /> Cerrar sesión</button>
         </nav>
       )}

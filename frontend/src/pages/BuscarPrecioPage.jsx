@@ -6,13 +6,14 @@ import { catalogoGuardado } from '../services/offline';
 import { coincideProducto, nombreProducto } from '../services/productoDescripcion';
 import { useLectorCodigo } from '../services/lectorCodigo';
 import { mensajeFacil, pesos, textoQuedan } from '../services/mensajesFaciles';
+import { separarCortes } from '../services/carniceria';
 import CamaraEscaner from '../components/CamaraEscaner';
 import ImagenProducto from '../components/ImagenProducto';
 
 export default function BuscarPrecioPage() {
   const { usuario } = useAuth();
   const recurso = useResource('/productos');
-  const productos = recurso.data?.productos || catalogoGuardado(usuario)?.productos || [];
+  const productos = separarCortes(recurso.data?.productos || catalogoGuardado(usuario)?.productos || []);
   const [q, setQ] = useState('');
   const [camara, setCamara] = useState(false);
   const texto = q.trim();
@@ -33,7 +34,7 @@ export default function BuscarPrecioPage() {
       {recurso.error && !productos.length && <p className="error" role="alert">{mensajeFacil(recurso.error)}</p>}
       <div className="mf-precios" aria-live="polite">
         {hallados.map(p => (
-          <article key={p.id} className="mf-tarjeta mf-precio-tarjeta">
+          <article key={p.clave || p.id} className="mf-tarjeta mf-precio-tarjeta">
             <ImagenProducto src={p.imagen} alt="" className="mf-foto-producto" />
             <div>
               <h2>{nombreProducto(p)}</h2>

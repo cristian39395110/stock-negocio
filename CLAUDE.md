@@ -1,6 +1,6 @@
 # Control de stock (sistema-forrajerias-saas)
 
-Programa de control de stock para varios negocios (forrajerías, almacenes, kioscos). Corre en el mismo VPS que el supermercado (supersanluis.com.ar), pero es **otro proyecto**: el súper se maneja desde su propia carpeta y su propia sesión de Claude. Desde acá no se toca el código del súper.
+Programa de control de stock para varios negocios (forrajerías, almacenes, kioscos, carnicerías). Corre en el mismo VPS que el supermercado (supersanluis.com.ar), pero es **otro proyecto**: el súper se maneja desde su propia carpeta y su propia sesión de Claude. Desde acá no se toca el código del súper.
 
 ## Stack
 - Backend: Express 4 (CommonJS), Sequelize, MySQL/MariaDB. Hay varios negocios en la misma base: cada fila lleva `forrajeriaId`, y nunca se cruzan datos entre negocios.
@@ -19,7 +19,7 @@ Programa de control de stock para varios negocios (forrajerías, almacenes, kios
   ```
 - Suite completa desde la raíz: `DB_NAME=forrajeria_test node scripts/test.js`. `testImportadorYPrecios` Caso 13 (leer una tabla dentro de un PDF) ya fallaba antes de 2026-12-26 y no tiene que ver con el catálogo.
 - Pantalla de Ventas completa (navegador + backend real, 1 minuto): preparar la base y después `cd frontend && node node_modules/vite/bin/vite.js build && DB_NAME=forrajeria_test_<algo> NODE_ENV=test node tests/testVentasMostrador.cjs`. Deja capturas en `frontend/test-results/mostrador`.
-- Modo fácil, llegó mercadería, precios, fotos y permisos (navegador + backend real; el súper y la IA son simulados): `node tests/testModoFacil.cjs <parte>` desde `frontend`, con `ventas`, `mercaderia`, `precios`, `permisos`, `pantallas` o `diseno` (mide tamaños, carrito con 0, 1 y 8 productos, y que entre sin bajar). Se pueden correr a la vez si cada una usa su propia base. No correrlas junto con `correrPantallas.mjs`, que recompila `dist` mientras tanto. Capturas en `frontend/test-results/facil`.
+- Modo fácil, llegó mercadería, precios, fotos y permisos (navegador + backend real; el súper y la IA son simulados): `node tests/testModoFacil.cjs <parte>` desde `frontend`, con `ventas`, `mercaderia`, `precios`, `permisos`, `pantallas`, `carniceria` o `diseno` (mide tamaños, carrito con 0, 1 y 8 productos, y que entre sin bajar). Se pueden correr a la vez si cada una usa su propia base. No correrlas junto con `correrPantallas.mjs`, que recompila `dist` mientras tanto. Capturas en `frontend/test-results/facil`.
 - Pruebas viejas que ya fallaban antes de 2026-12-27 y siguen igual: en `frontend/tests`, testCaja, testCargaFraccionada, testBolsasBidonesPersistencia, testModulosCompletos, testEscanerCarrito, testMixtoProveedoresTipos, testPreciosPromosRemitos y testProveedoresProductos (buscan pantallas o textos que ya cambiaron); en `backend/tests`, testAltaRapida, testRemitosIA y testEliminarNegocio.
 - Compilar el frontend: `cd frontend && node node_modules/vite/bin/vite.js build`.
 
@@ -90,9 +90,19 @@ Cuando un negocio escanea un código o escribe un nombre (por ejemplo "pure"), s
 - Se guarda en `usuarios.modoFacil` (no en el navegador). Lo cambia cada usuario con el interruptor "Modo fácil - letra grande" y el dueño desde Equipo.
 - Cambia la pantalla, no las reglas: usa los mismos servicios de ventas, stock, caja y precios. Las pantallas propias están en `components/facil/`, `InicioFacilPage` y `BuscarPrecioPage`; las demás son las normales agrandadas por `styles/modoFacil.css` (letra de 18 px o más, botones de 56 px).
 - Los errores se traducen a palabras simples en `services/mensajesFaciles.js`.
-- Estilo (aprobado por el dueño el 2026-12-28): fondo gris claro, tarjetas blancas sin bordes verdes, un solo botón verde lleno por pantalla, letra de 28 (título), 18-20 (normal) y 40 (total), importes "$1.400" sin ",00".
+- Estilo (aprobado por el dueño el 2026-12-28): tarjetas blancas sin bordes verdes, un solo botón verde lleno por pantalla, letra de 28 (título), 18-20 (normal) y 40 (total), importes "$1.400" sin ",00".
+- Colores (pedidos por el dueño el 2026-12-28, "se ve sin estilos"): barra de arriba verde oscuro, cada cosa de Inicio con su color suave (azul, ámbar, lila, rosa), precios sobre verde claro. Están al final de `styles/modoFacil.css`; el verde lleno sigue siendo solo del botón principal.
 - Vender: desde 900 px "Lo que lleva" queda fijo a la derecha; en celular es la barra de abajo, que se abre al tocarla. Sin foto se muestra un ícono según el producto (`facil/iconoProducto.js`). "Cambiar precio" está en el menú "...".
 - Caja muestra primero cuánto tiene que haber y "Cerrar caja"; el resto va plegado. En Ventas hechas los filtros están en "Filtrar".
+
+## Carnicería
+- Solo la ven los negocios con rubro `carniceria` (Administración → "Cambiar rubro"). Pantalla "Carne": `CarniceriaPage.jsx`, `carniceriaService.js`, `/api/carniceria`. Prueba: `backend/tests/testCarniceria.js`.
+- El carnicero elige cómo trabaja (`carniceria_config.modo`). Pedirle solo kilos, lo pagado y la merma: la tabla de rindes por corte le pareció "un kilombo" al dueño.
+  - `junto` (media res, sin pesar cada corte): un solo producto "Carne" (categoría `Carne por cortes`) y cada corte es una presentación con su precio. Entran los kilos menos la merma. En pantalla `separarCortes` los muestra como productos sueltos.
+  - `partes` (media res, pesando cada corte): la media res queda colgada y cada corte es un producto propio. Entra al stock al sacarlo y pesarlo, también en medio de una venta. Puede haber varias colgadas a la vez.
+  - `directo` (cortes sueltos): usa "Llegó mercadería".
+- En `partes` el costo es aproximado (con la merma calculada) hasta "Terminé esta media res"; ahí se reparte lo pagado según el valor de venta de cada corte. Las ventas guardadas no se tocan: la diferencia va a `carniceria_reses.ajusteCosto`. Reportes no la incluye; la cuenta exacta está en Carne → "Cómo va".
+- El vendedor puede sacar un corte sin la clave del dueño: solo de una media res que ya cargó el dueño y nunca más kilos que los colgados. Queda anotado y no ve costos.
 
 ## Permisos del vendedor
 - Nunca recibe costos, ganancias, márgenes ni el valor del stock: `costosVendedorService.js` los saca de toda respuesta de la API. Un dato nuevo de costo tiene que tener costo, ganancia, margen o recargo en el nombre para que se saque solo.
@@ -104,10 +114,10 @@ Cuando un negocio escanea un código o escribe un nombre (por ejemplo "pure"), s
 - Si la IA no está segura de una columna del Excel, pregunta (error 409 `FALTA_COLUMNA`) en vez de adivinar.
 - Toda actualización de precios pasa por la lista Antes / Ahora (`ListaPrecios.jsx`), que marca los aumentos de más del 30 %.
 
-## Estado al 2026-12-27
+## Estado al 2026-12-28
 - Commits: d675226 (estado inicial), 2878a57 (catálogo), d9c8b65 (sugerencias), a4d8a65 (primero el súper).
 - Ya subido al VPS: el catálogo (2878a57), con la migración `aplicarCatalogoReferencia.js`.
-- Terminado y sin subir al VPS: 61995ab (mejoras de Ventas), el modo fácil, la venta de sueltos por peso y el rediseño del modo fácil (los dos últimos, solo pantalla, sin cambios en la base). La migración `aplicarModoFacil.js` agrega solo `usuarios.modoFacil`. En la PC del dueño hay que correrla también: `node scripts/aplicarModoFacil.js --aplicar` desde `backend`.
+- Terminado y sin subir al VPS: 61995ab (mejoras de Ventas), el modo fácil, la venta de sueltos por peso y el rediseño del modo fácil (los dos últimos, solo pantalla, sin cambios en la base), los colores del modo fácil y la carnicería (`aplicarCarniceria.js` crea solo `carniceria_config`, `carniceria_reses` y `carniceria_cortes`). La migración `aplicarModoFacil.js` agrega solo `usuarios.modoFacil`. En la PC del dueño hay que correrla también: `node scripts/aplicarModoFacil.js --aplicar` desde `backend`, y lo mismo con `aplicarCarniceria.js`.
 - Pendiente:
   1. Subir d9c8b65 y a4d8a65 con `.\deploy\armar-paquete.ps1 -Subir`. La migración `aplicarCatalogoSugerencias.js` crea solo `catalogo_referencia_descartes`.
   2. El súper tiene que estar subido con su commit de98be4 (lo hace la sesión del súper).
