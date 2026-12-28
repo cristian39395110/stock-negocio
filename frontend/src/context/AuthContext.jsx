@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { apiFetch } from '../services/api';
+import { usarImportesFaciles } from '../services/mensajesFaciles';
 
 const AuthContext = createContext();
 
@@ -129,6 +130,9 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('saas_usuario');
   };
 
+  const modoFacil = !!usuario?.modoFacil && ['dueño', 'vendedor'].includes(usuario?.rol) && !leerMirando();
+  usarImportesFaciles(modoFacil); // antes de dibujar la pantalla: los importes salen sin ",00"
+
   return (
     <AuthContext.Provider
       value={{
@@ -144,7 +148,7 @@ export const AuthProvider = ({ children }) => {
         salirDeMirar,
         mirando: leerMirando(),
         cambiarModoFacil,
-        modoFacil: !!usuario?.modoFacil && ['dueño', 'vendedor'].includes(usuario?.rol) && !leerMirando(),
+        modoFacil,
         esSuperadmin: usuario?.rol === 'superadmin',
         esDueno: usuario?.rol === 'dueño',
         esVendedor: usuario?.rol === 'vendedor',

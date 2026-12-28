@@ -3,9 +3,10 @@ import {apiFetch} from '../services/api';
 import {useAuth} from '../context/AuthContext';
 import {pendientes} from '../services/offline';
 import {cajaVieja,recordarCaja} from '../services/cajaActual';
+import {importesFaciles,pesos} from '../services/mensajesFaciles';
 import '../styles/caja.css';
 
-const money=n=>Number(n??0).toLocaleString('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:2,maximumFractionDigits:2});
+const money=n=>importesFaciles()?pesos(n):Number(n??0).toLocaleString('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:2,maximumFractionDigits:2});
 const date=d=>d?new Date(d).toLocaleString('es-AR',{hourCycle:'h23'}):'—';
 const hora=d=>d?new Date(d).toLocaleTimeString('es-AR',{hourCycle:'h23',hour:'2-digit',minute:'2-digit'}):'—';
 const medio=m=>({efectivo:'Efectivo',transferencia:'Transferencia',billetera_virtual:'Billetera virtual',debito:'Débito',credito:'Crédito',mercado_pago:'Mercado Pago',mixto:'Mixto sin desglose',fiado:'Fiado (sin cobrar)'}[m]||m);
@@ -61,7 +62,8 @@ function Movimientos({data,onPage,busy}) {
   return <section className="panel"><h2>Movimientos del turno</h2><p className="muted">Cada venta aparece una vez. Su anulación, si existe, se muestra por separado para explicar el reintegro.</p><div className="table-scroll"><table className="caja-tabla"><thead><tr>{cols.map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{data?.registros?.length?data.registros.map(m=><tr key={m.id} className={Number(m.efectoEfectivo)<0?'caja-negativo':''}><td data-label={cols[0]}>{date(m.fecha)}</td><td data-label={cols[1]}>{m.tipo}</td><td data-label={cols[2]}>{descripcionMovimiento(m)}</td><td data-label={cols[3]}>{m.responsable||'Usuario no disponible'}</td><td data-label={cols[4]}>{medioMovimiento(m)}</td><td data-label={cols[5]}>{money(m.importe)}</td><td data-label={cols[6]}>{Number(m.efectoEfectivo)>0?'+':''}{money(m.efectoEfectivo)}</td></tr>):<tr><td colSpan="7">Todavía no hay movimientos en este turno.</td></tr>}</tbody></table></div>{data&&<Paginacion {...data} onChange={onPage} busy={busy}/>}</section>;
 }
 export default function CajaPage() {
-  const {usuario,esVendedor}=useAuth();
+  const {usuario,esVendedor,modoFacil}=useAuth();
+  const [cerrando,setCerrando]=useState(false);
   const [actual,setActual]=useState(null),[historial,setHistorial]=useState(null),[detalle,setDetalle]=useState(null);
   const [page,setPage]=useState(1),[movPage,setMovPage]=useState(1),[detailPage,setDetailPage]=useState(1);
   const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[mensaje,setMensaje]=useState('');
@@ -78,7 +80,7 @@ export default function CajaPage() {
     finally{if(v===version.current)setLoading(false);}
   }
   useEffect(()=>{load();return()=>{version.current++;};},[page,movPage]);
-  useEffect(()=>{setContado('');setObservaciones('');setConfirmacion(null);},[caja?.id]);
+  useEffect(()=>{setCerrando(false);setContado('');setObservaciones('');setConfirmacion(null);},[caja?.id]);
   useEffect(()=>{if(confirmacion){dialog.current?.showModal();}else dialog.current?.close();},[confirmacion]);
   // Actualiza "hace X h" del turno cada minuto.
   useEffect(()=>{const t=setInterval(()=>setReloj(n=>n+1),60000);return()=>clearInterval(t);},[]);
@@ -103,6 +105,14 @@ export default function CajaPage() {
   const diferencia=(cents(contado)-cents(caja?.saldoFinalEsperado))/100;
   const colsHistorial=['Jornada','Apertura','Cierre','Abrió','Cerró','Dinero inicial','Total vendido','Efectivo esperado','Efectivo contado','Diferencia','Estado','Detalle'];
 
+  const formMovimiento=caja&&<form className="panel" onSubmit={e=>{e.preventDefault();const f=e.currentTarget;ejecutar(`/cajas/${caja.id}/movimiento`,Object.fromEntries(new FormData(f)),()=>f.reset());}}><h2>Registrar movimiento de dinero</h2>{caja.admiteMovimientosDigitales===false&&<p className="notice">Los movimientos por transferencia o billetera virtual todavía no están habilitados. Podés registrar movimientos en efectivo.</p>}<p className="muted">Registrá un ingreso o egreso y elegí el medio utilizado. Solo el efectivo modifica el efectivo esperado. Las ventas se registran automáticamente.</p><div className="form-grid"><label>Tipo<select name="tipo"><option value="ingreso">Ingreso adicional</option><option value="egreso">Gasto o retiro</option></select></label><label>Medio de pago<select name="medioPago" required defaultValue=""><option value="" disabled>Seleccionar medio</option><option value="efectivo">Efectivo</option><option value="transferencia" disabled={caja.admiteMovimientosDigitales===false}>Transferencia</option><option value="billetera_virtual" disabled={caja.admiteMovimientosDigitales===false}>Billetera virtual</option></select></label><label>Importe<input name="monto" type="number" min="0.01" max="9999999999.99" step="0.01" required/></label><label>Motivo obligatorio<input name="motivo" maxLength="255" required pattern=".*\S.*"/></label></div><button className="btn btn-secondary" disabled={busy||loading}>Registrar movimiento</button></form>;
+  const formCierre=caja&&<form className="panel caja-cierre" onSubmit={prepararCierre}><h2>Rendir y cerrar caja</h2><p>Lo hace el vendedor al entregar el turno, o el dueño al auditarlo. Contá únicamente el efectivo físico; las transferencias y otros medios se registran por separado.</p><p className="caja-esperado">Efectivo esperado: <strong>{money(caja.saldoFinalEsperado)}</strong></p><div className="form-grid"><label>¿Cuánto efectivo contaste realmente?<input type="number" min="0" max="9999999999.99" step="0.01" required value={contado} onChange={e=>setContado(e.target.value)}/></label><label>Observaciones del cierre (opcional)<textarea value={observaciones} onChange={e=>setObservaciones(e.target.value)} maxLength="2000"/></label></div>{contado!==''&&Number.isFinite(diferencia)&&<Diferencia valor={diferencia}/>}<p className="muted">Sincronizá las ventas pendientes de todos los dispositivos antes de cerrar. Cerrar guarda la rendición; no registra un retiro.</p><button className="btn btn-primary" disabled={busy||loading}>Revisar cierre</button></form>;
+  const seccionHistorial=<section className="panel"><h2>Historial de cajas y rendiciones</h2>{esVendedor?<p className="muted">Mostramos los turnos en los que participaste.</p>:<p className="muted">Cada turno figura en la jornada en que se abrió, aunque haya cerrado después de medianoche.</p>}<div className="table-scroll"><table className="caja-tabla caja-historial"><thead><tr>{colsHistorial.map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{historial?.cajas?.length?historial.cajas.map(c=>{const dif=c.diferencia===null?null:Number(c.diferencia);return <tr key={c.id}>
+        <td data-label="Jornada"><span className="caja-dia">{jornada(c.fechaApertura)}</span>{cruzaMedianoche(c.fechaApertura,c.fechaCierre)&&<small className="caja-noche"> · {c.fechaCierre?'cerró al día siguiente':'sigue abierta después de medianoche'}</small>}</td>
+        <td data-label="Apertura">{date(c.fechaApertura)}</td><td data-label="Cierre">{date(c.fechaCierre)}</td><td data-label="Abrió">{c.usuarioApertura?.nombre||'—'}</td><td data-label="Cerró">{c.usuarioCierre?.nombre||'—'}</td><td data-label="Dinero inicial">{money(c.saldoInicial)}</td><td data-label="Total vendido">{money(c.totalVendido)}</td><td data-label="Efectivo esperado">{money(c.saldoFinalEsperado)}</td><td data-label="Efectivo contado">{c.saldoFinalReal===null?'—':money(c.saldoFinalReal)}</td>
+        <td data-label="Diferencia" className={dif===null?'':dif===0?'caja-ok':'caja-mal'}>{dif===null?'—':money(dif)}</td>
+        <td data-label="Estado"><span className={`caja-chip ${c.estado==='abierta'?'caja-chip-abierta':'caja-chip-cerrada'}`}>{c.estado}</span></td><td data-label="Detalle"><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>verDetalle(c.id)}>Ver detalle</button></td></tr>;}):<tr><td colSpan={colsHistorial.length}>No hay turnos para mostrar.</td></tr>}</tbody></table></div>{historial&&<Paginacion {...historial} onChange={setPage} busy={busy||loading}/>}</section>;
+
   return <div className="caja-page"><div className="caja-cabecera"><div><h1>Caja</h1><p>Controlá el dinero de tu turno y rendí el efectivo al finalizar.</p></div>
       <button type="button" className="btn btn-secondary" disabled={busy||loading} onClick={load}>Actualizar caja</button></div>
     <div aria-live="polite">{error&&<p role="alert" className="error">{error}</p>}{mensaje&&<p role="status" className="success">{mensaje}</p>}</div>
@@ -110,7 +120,20 @@ export default function CajaPage() {
 
     {actual&&!caja&&<form className="panel caja-abrir" onSubmit={e=>{e.preventDefault();const f=e.currentTarget;ejecutar('/cajas/abrir',Object.fromEntries(new FormData(f)),()=>f.reset());}}><h2>Abrir caja</h2><p>Indicá cuánto efectivo hay físicamente antes de comenzar a vender. Este dinero se utilizará para calcular la rendición al finalizar el turno.</p><div className="form-grid"><label>Dinero inicial<input name="saldoInicial" type="number" min="0" max="9999999999.99" step="0.01" required/></label><label>Observaciones opcionales<input name="observaciones" maxLength="2000"/></label></div><button className="btn btn-primary" disabled={busy||loading}>Abrir caja</button></form>}
 
-    {caja&&<><section aria-label="Resumen del turno actual">
+    {/* Modo fácil: primero cuánto tiene que haber y cerrar; lo demás, plegado. */}
+    {caja&&modoFacil&&<>
+      {cajaVieja(caja)&&<p className="notice caja-vieja" role="status"><strong>Esta caja lleva más de 24 horas abierta.</strong> Conviene rendirla y cerrarla, y abrir una nueva para el próximo turno. Mientras tanto podés seguir vendiendo.</p>}
+      <section className="panel caja-facil" aria-label="Resumen del turno actual">
+        <p className="caja-facil-hay">Tiene que haber <strong>{money(caja.saldoFinalEsperado)}</strong> en la caja</p>
+        <p>Caja abierta desde las <b>{hora(caja.fechaApertura)}</b> · hace {duracion(caja.fechaApertura)} · abrió {caja.usuarioApertura?.nombre||'Usuario no disponible'}</p>
+        {!cerrando&&<button type="button" className="mf-btn mf-btn-principal" disabled={busy||loading} onClick={()=>setCerrando(true)}>Cerrar caja</button>}
+      </section>
+      {cerrando&&formCierre}
+      <details className="panel caja-plegado"><summary>Ver detalle</summary><Resumen caja={caja}/><Movimientos data={actual.movimientos} onPage={setMovPage} busy={busy||loading}/></details>
+      <details className="panel caja-plegado caja-repite"><summary>Registrar movimiento de dinero</summary>{formMovimiento}</details>
+    </>}
+
+    {caja&&!modoFacil&&<><section aria-label="Resumen del turno actual">
         <div className="caja-estado">
           <span className="caja-chip caja-chip-abierta">● Abierta</span>
           <h2>Caja abierta — turno actual</h2>
@@ -123,18 +146,14 @@ export default function CajaPage() {
       </section>
 
       <div className="caja-acciones">
-        <form className="panel" onSubmit={e=>{e.preventDefault();const f=e.currentTarget;ejecutar(`/cajas/${caja.id}/movimiento`,Object.fromEntries(new FormData(f)),()=>f.reset());}}><h2>Registrar movimiento de dinero</h2>{caja.admiteMovimientosDigitales===false&&<p className="notice">Los movimientos por transferencia o billetera virtual todavía no están habilitados. Podés registrar movimientos en efectivo.</p>}<p className="muted">Registrá un ingreso o egreso y elegí el medio utilizado. Solo el efectivo modifica el efectivo esperado. Las ventas se registran automáticamente.</p><div className="form-grid"><label>Tipo<select name="tipo"><option value="ingreso">Ingreso adicional</option><option value="egreso">Gasto o retiro</option></select></label><label>Medio de pago<select name="medioPago" required defaultValue=""><option value="" disabled>Seleccionar medio</option><option value="efectivo">Efectivo</option><option value="transferencia" disabled={caja.admiteMovimientosDigitales===false}>Transferencia</option><option value="billetera_virtual" disabled={caja.admiteMovimientosDigitales===false}>Billetera virtual</option></select></label><label>Importe<input name="monto" type="number" min="0.01" max="9999999999.99" step="0.01" required/></label><label>Motivo obligatorio<input name="motivo" maxLength="255" required pattern=".*\S.*"/></label></div><button className="btn btn-secondary" disabled={busy||loading}>Registrar movimiento</button></form>
+        {formMovimiento}
 
-        <form className="panel caja-cierre" onSubmit={prepararCierre}><h2>Rendir y cerrar caja</h2><p>Lo hace el vendedor al entregar el turno, o el dueño al auditarlo. Contá únicamente el efectivo físico; las transferencias y otros medios se registran por separado.</p><p className="caja-esperado">Efectivo esperado: <strong>{money(caja.saldoFinalEsperado)}</strong></p><div className="form-grid"><label>¿Cuánto efectivo contaste realmente?<input type="number" min="0" max="9999999999.99" step="0.01" required value={contado} onChange={e=>setContado(e.target.value)}/></label><label>Observaciones del cierre (opcional)<textarea value={observaciones} onChange={e=>setObservaciones(e.target.value)} maxLength="2000"/></label></div>{contado!==''&&Number.isFinite(diferencia)&&<Diferencia valor={diferencia}/>}<p className="muted">Sincronizá las ventas pendientes de todos los dispositivos antes de cerrar. Cerrar guarda la rendición; no registra un retiro.</p><button className="btn btn-primary" disabled={busy||loading}>Revisar cierre</button></form>
+        {formCierre}
       </div>
 
       <Movimientos data={actual.movimientos} onPage={setMovPage} busy={busy||loading}/></>}
 
-    <section className="panel"><h2>Historial de cajas y rendiciones</h2>{esVendedor?<p className="muted">Mostramos los turnos en los que participaste.</p>:<p className="muted">Cada turno figura en la jornada en que se abrió, aunque haya cerrado después de medianoche.</p>}<div className="table-scroll"><table className="caja-tabla caja-historial"><thead><tr>{colsHistorial.map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{historial?.cajas?.length?historial.cajas.map(c=>{const dif=c.diferencia===null?null:Number(c.diferencia);return <tr key={c.id}>
-        <td data-label="Jornada"><span className="caja-dia">{jornada(c.fechaApertura)}</span>{cruzaMedianoche(c.fechaApertura,c.fechaCierre)&&<small className="caja-noche"> · {c.fechaCierre?'cerró al día siguiente':'sigue abierta después de medianoche'}</small>}</td>
-        <td data-label="Apertura">{date(c.fechaApertura)}</td><td data-label="Cierre">{date(c.fechaCierre)}</td><td data-label="Abrió">{c.usuarioApertura?.nombre||'—'}</td><td data-label="Cerró">{c.usuarioCierre?.nombre||'—'}</td><td data-label="Dinero inicial">{money(c.saldoInicial)}</td><td data-label="Total vendido">{money(c.totalVendido)}</td><td data-label="Efectivo esperado">{money(c.saldoFinalEsperado)}</td><td data-label="Efectivo contado">{c.saldoFinalReal===null?'—':money(c.saldoFinalReal)}</td>
-        <td data-label="Diferencia" className={dif===null?'':dif===0?'caja-ok':'caja-mal'}>{dif===null?'—':money(dif)}</td>
-        <td data-label="Estado"><span className={`caja-chip ${c.estado==='abierta'?'caja-chip-abierta':'caja-chip-cerrada'}`}>{c.estado}</span></td><td data-label="Detalle"><button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>verDetalle(c.id)}>Ver detalle</button></td></tr>;}):<tr><td colSpan={colsHistorial.length}>No hay turnos para mostrar.</td></tr>}</tbody></table></div>{historial&&<Paginacion {...historial} onChange={setPage} busy={busy||loading}/>}</section>
+    {modoFacil?<details className="panel caja-plegado caja-repite"><summary>Historial de cajas y rendiciones</summary>{seccionHistorial}</details>:seccionHistorial}
 
     {detalle&&<section className="caja-detail" aria-label="Detalle del turno"><div className="toolbar"><h2>Detalle del turno #{detalle.caja.id} · {detalle.caja.estado}</h2><button type="button" className="btn btn-secondary" onClick={()=>{detailVersion.current++;setDetalle(null);setBusy(false);}}>Ocultar detalle</button></div><p>Jornada del {jornada(detalle.caja.fechaApertura)}. Abrió {detalle.caja.usuarioApertura?.nombre||'—'} · {date(detalle.caja.fechaApertura)}. Cerró {detalle.caja.usuarioCierre?.nombre||'—'} · {date(detalle.caja.fechaCierre)}.</p><Resumen caja={detalle.caja}/>{detalle.caja.estado==='cerrada'&&<><p>Efectivo contado: <strong>{money(detalle.caja.saldoFinalReal)}</strong></p><Diferencia valor={Number(detalle.caja.diferencia)}/></>}{detalle.caja.observaciones&&<p className="caja-observaciones">Observaciones: {detalle.caja.observaciones}</p>}<Movimientos data={{...detalle.movimientos,pagina:detailPage}} onPage={p=>verDetalle(detalle.caja.id,p)} busy={busy}/></section>}
 

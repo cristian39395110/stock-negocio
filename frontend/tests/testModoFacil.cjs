@@ -1,6 +1,6 @@
 // Modo fácil, "Llegó mercadería", actualizar precios, fotos y permisos del vendedor.
 // Backend real + frontend compilado, contra una base de pruebas. El súper y la IA son simulados: nada sale a internet.
-// Uso: npx vite build && DB_NAME=forrajeria_test_xxx NODE_ENV=test node tests/testModoFacil.cjs [ventas|mercaderia|precios|permisos|pantallas]
+// Uso: npx vite build && DB_NAME=forrajeria_test_xxx NODE_ENV=test node tests/testModoFacil.cjs [ventas|mercaderia|precios|permisos|pantallas|diseno]
 // Sin parte, corre todas. Cada parte usa su propio negocio: se pueden correr a la vez.
 const path = require('path'); process.chdir(path.resolve(__dirname, '../../backend'));
 require('../../backend/node_modules/dotenv').config();
@@ -100,26 +100,28 @@ global.fetch = async (url, o) => {
 
       // Efectivo con vuelto
       await escanear(arroz.codigo);
-      await expect(page.locator('.mf-total')).toContainText('$ 700');
+      await expect(page.locator('.mf-total')).toContainText('$700');
       assert.ok((await page.locator('.vc-agregado').boundingBox()).height < 120, 'el cartel "Agregado" no tapa la pantalla');
-      assert.equal(await page.locator('.mf-total strong').evaluate(e => getComputedStyle(e).fontSize), '38px');
+      assert.equal(await page.locator('.mf-total strong').evaluate(e => getComputedStyle(e).fontSize), '40px');
       await foto('390-venta-1-productos');
       // "Volver al inicio" no borra lo cargado
       await page.getByRole('link', { name: 'Volver al inicio' }).click(); await page.getByRole('link', { name: 'Vender', exact: true }).click();
       await expect(page.locator('.mf-carrito li')).toHaveCount(1);
-      await page.getByLabel('Cantidad de Arroz Gallo 1 kg').fill('50');
+      // En el celular el carrito está en la barra de abajo y se abre al tocarla.
+      const verCarrito = () => page.locator('button.mf-total').click();
+      await expect(page.locator('.mf-carrito')).toBeHidden(); await verCarrito(); await page.getByLabel('Cantidad de Arroz Gallo 1 kg').fill('50');
       await expect(page.getByText('Quedan 32 y pusiste 50. ¿Vendemos 32?')).toBeVisible(); await expect(boton('Seguir')).toBeDisabled(); await foto('390-venta-no-alcanza');
-      await boton('Sí, vender 32').click(); await expect(page.locator('.mf-total')).toContainText('$ 22.400');
+      await boton('Sí, vender 32').click(); await expect(page.locator('.mf-total')).toContainText('$22.400');
       await page.getByLabel('Cantidad de Arroz Gallo 1 kg').fill('1');
       await boton('Seguir').click();
       await expect(page.getByText('¿Con cuánto paga?')).toBeVisible();
       await boton('Sumar un billete de $500').click(); await expect(page.locator('.vc-vuelto')).toContainText('Faltan'); await expect(boton('Seguir')).toBeDisabled();
-      await boton('Sumar un billete de $500').click(); await expect(page.locator('.vc-vuelto')).toContainText('300,00'); await foto('390-venta-2-paga');
+      await boton('Sumar un billete de $500').click(); await expect(page.locator('.vc-vuelto')).toContainText('$300'); await foto('390-venta-2-paga');
       await boton('Volver a los productos').click(); await expect(page.locator('.mf-carrito li')).toHaveCount(1); await boton('Seguir').click();
       await boton('Seguir').click();
-      await expect(page.locator('.mf-resumen')).toHaveText('Vas a cobrar $ 700 en efectivo'); await foto('390-venta-3-confirmar');
+      await expect(page.locator('.mf-resumen')).toHaveText('Vas a cobrar $700 en efectivo'); await foto('390-venta-3-confirmar');
       await boton('Sí, cobrar').click();
-      await expect(page.getByRole('heading', { name: 'Listo, venta guardada' })).toBeVisible(); await expect(page.locator('.mf-vuelto')).toContainText('$ 300'); await foto('390-venta-lista');
+      await expect(page.getByRole('heading', { name: 'Listo, venta guardada' })).toBeVisible(); await expect(page.locator('.mf-vuelto')).toContainText('$300'); await foto('390-venta-lista');
       let v = await ultima(t); assert.deepEqual([v.total, v.medioPago, Number((await P(arroz.id)).stock)], ['700.00', 'efectivo', 31]);
       await boton('Nueva venta').click();
       ok('venta en efectivo con vuelto en modo fácil: 3 pasos, "Quedan 32 y pusiste 50", el carrito no se pierde al volver, total y stock bien.');
@@ -127,23 +129,23 @@ global.fetch = async (url, o) => {
       // Débito
       await page.getByLabel('Escaneá el producto o escribí el nombre').fill('yerba'); await boton('Agregar Yerba Playadito 500 g - unidad', false).click();
       await boton('Seguir').click(); await boton('Débito').click(); await boton('Seguir').click();
-      await expect(page.locator('.mf-resumen')).toHaveText('Vas a cobrar $ 2.100,50 con débito'); await boton('Sí, cobrar').click();
+      await expect(page.locator('.mf-resumen')).toHaveText('Vas a cobrar $2.100,50 con débito'); await boton('Sí, cobrar').click();
       await expect(page.getByText('Listo, venta guardada')).toBeVisible(); v = await ultima(t); assert.deepEqual([v.total, v.medioPago], ['2100.50', 'debito']); await boton('Nueva venta').click();
       // Fiado
       await escanear(arroz.codigo); await boton('Seguir').click(); await boton('Fiado').click(); await expect(boton('Seguir')).toBeDisabled();
       await page.getByLabel('Buscar cliente para fiar').fill('juana'); await page.getByRole('button', { name: /Juana Pérez/ }).click();
-      await boton('Seguir').click(); await expect(page.locator('.mf-resumen')).toHaveText('Vas a fiarle $ 700 a Juana Pérez'); await foto('390-venta-fiada'); await boton('Sí, fiar').click();
+      await boton('Seguir').click(); await expect(page.locator('.mf-resumen')).toHaveText('Vas a fiarle $700 a Juana Pérez'); await foto('390-venta-fiada'); await boton('Sí, fiar').click();
       await expect(page.getByText('Listo, venta guardada')).toBeVisible(); v = await ultima(t); assert.equal(v.medioPago, 'fiado'); await boton('Nueva venta').click();
       ok('débito y fiado en modo fácil.');
 
       // Caja cerrada: dice qué hacer y no pierde el carrito. Buscar precio.
       await page.getByRole('link', { name: 'Volver al inicio' }).click(); await page.getByRole('link', { name: 'Buscar precio' }).click();
-      await escanear(yerba.codigo); await expect(page.locator('.mf-precio-linea')).toContainText('$ 2.100,50'); await foto('390-buscar-precio');
+      await escanear(yerba.codigo); await expect(page.locator('.mf-precio-linea')).toContainText('$2.100,50'); await foto('390-buscar-precio');
       // Mismo usuario, otro dispositivo: sigue en modo fácil porque se guarda en el usuario.
       const pc = await entrar(vendedor, { width: 1366, height: 768 }); await expect(pc).toHaveURL(/inicio/);
       const sw = pc.getByRole('switch', { name: 'Modo fácil - letra grande' }); await expect(sw).toHaveAttribute('aria-checked', 'true'); await sw.click();
       await expect(pc.locator('aside.sidebar')).toBeVisible(); assert.equal((await vendedor.reload()).modoFacil, false); await pc.foto('1366-modo-normal-interruptor');
-      const jefa = await entrar(dueno, { width: 1366, height: 768 }); await jefa.getByRole('link', { name: 'Equipo' }).click();
+      const jefa = await entrar(dueno, { width: 1366, height: 768 }); await expect(jefa.getByRole('link', { name: 'Equipo' })).toHaveCount(0); await jefa.getByRole('button', { name: 'Más opciones' }).click(); await jefa.getByRole('link', { name: 'Equipo' }).click();
       const interruptor = jefa.getByRole('switch', { name: 'Modo fácil de Nico' }); await expect(interruptor).toHaveAttribute('aria-checked', 'false'); await interruptor.click(); await expect(interruptor).toHaveAttribute('aria-checked', 'true');
       assert.equal((await vendedor.reload()).modoFacil, true); await jefa.foto('1366-equipo');
       for (const p of [page, pc, jefa]) assert.deepEqual(p.errores, []);
@@ -161,13 +163,13 @@ global.fetch = async (url, o) => {
       await escanear(fideos.codigo); await boton('Uno más').click(); await boton('Uno más').click(); await expect(cuantos).toHaveValue('3'); await foto('390-llego-cuantos');
       // Escanear otro en el medio no arruina la cantidad
       await escanear(arroz.codigo); await expect(page.getByText('Primero terminá con este producto')).toBeVisible(); await expect(cuantos).toHaveValue('3');
-      await boton('Seguir').click(); await expect(page.locator('.lm-guiado .mf-pregunta')).toHaveText('¿Te costó lo mismo? $ 900'); await foto('390-llego-costo'); await boton('Sí').click();
+      await boton('Seguir').click(); await expect(page.locator('.lm-guiado .mf-pregunta')).toHaveText('¿Te costó lo mismo? $900'); await foto('390-llego-costo'); await boton('Sí').click();
       // 2) costo distinto, se acepta subir
       await escanear(arroz.codigo); await cuantos.fill('10'); await boton('Seguir').click(); await boton('No').click(); await page.getByLabel(/¿Cuánto te costó/).fill('2.800'); await boton('Seguir').click();
-      await expect(page.locator('.lm-guiado .mf-pregunta')).toHaveText('Antes $ 2.500, ahora $ 2.800. ¿Subimos el precio de venta a $ 3.900?'); await foto('390-llego-precio'); await boton('Sí, subir').click();
+      await expect(page.locator('.lm-guiado .mf-pregunta')).toHaveText('Antes $2.500, ahora $2.800. ¿Subimos el precio de venta a $3.900?'); await foto('390-llego-precio'); await boton('Sí, subir').click();
       // 3) por nombre
       await page.getByLabel('Escaneá el producto o escribí el nombre').fill('aceite'); await boton('Aceite Natura 900 ml').click(); await cuantos.fill('5'); await boton('Seguir').click(); await boton('Sí').click();
-      await expect(filas).toHaveCount(3); await expect(page.locator('.lm-pie')).toContainText('$ 39.700');
+      await expect(filas).toHaveCount(3); await expect(page.locator('.lm-pie')).toContainText('$39.700');
       // 4) código que no está cargado y sí en el súper
       await escanear(codigoSuper); await expect(page.getByLabel('Nombre del producto')).toHaveValue(`Puré de tomate Súper ${n}`);
       await expect(page.getByText('Foto del súper. ¿Está bien?')).toBeVisible(); await expect(page.locator('.ap-mas').first()).not.toHaveAttribute('open', /.*/);
@@ -176,7 +178,7 @@ global.fetch = async (url, o) => {
       await expect(page.locator('.lm-guiado h2')).toContainText('Puré de tomate'); await cuantos.fill('12'); await boton('Seguir').click(); await expect(filas).toHaveCount(4);
       // 5) corregir un renglón; cambiar de pantalla no pierde la lista
       await boton('Corregir Aceite Natura 900 ml').click(); await cuantos.fill('8'); await boton('Seguir').click(); await boton('Sí').click();
-      await page.reload(); await expect(filas).toHaveCount(4); await expect(page.locator('.lm-pie')).toContainText('$ 54.700'); await page.locator('.lm-lista').scrollIntoViewIfNeeded(); await foto('390-llego-lista');
+      await page.reload(); await expect(filas).toHaveCount(4); await expect(page.locator('.lm-pie')).toContainText('$54.700'); await page.locator('.lm-lista').scrollIntoViewIfNeeded(); await foto('390-llego-lista');
       assert.equal(Number((await P(arroz.id)).stock), 10, 'nada entra antes de Terminar');
       await boton('Terminar y sumar al stock').click(); await expect(page.getByText('Listo, ya está en el stock')).toBeVisible(); await foto('390-llego-listo');
       const pure = await M.Producto.findOne({ where: { forrajeriaId: t.id, codigo: codigoSuper } }), [a, f, ac] = await Promise.all([arroz, fideos, aceite].map(x => P(x.id)));
@@ -342,6 +344,68 @@ global.fetch = async (url, o) => {
       }
       if (flojos.length) { console.log(JSON.stringify(flojos, null, 1)); throw new Error(`${flojos.length} pantallas con letra chica, botones bajos o desborde.`); }
       ok('390, 980 y 1366 px, dueño y vendedor: letra de 18 px o más, botones de 56 px y nada se sale del ancho; textos nuevos en modo normal.');
+    },
+
+    // Diseño del modo fácil: qué entra en la pantalla con 0, 1 y 8 productos, en los tres tamaños.
+    async diseno() {
+      const { t, dueno, producto } = await negocio(), dibujo = (w, h, rgb) => `/api/imagenes-productos/prueba-${w}-${h}-${rgb.join('-')}.png`;
+      const suelto = async (nombre, kilo, bolsa, kg, imagen) => {
+        const p = await M.Producto.create({ forrajeriaId: t.id, nombre, categoria: 'Perros', modoCalculoPrecio: 'manual', unidadVenta: 'kg', unidadBase: 'kg', permiteDecimal: true, costo: '10', precioVenta: kilo, stock: '50', imagen });
+        for (const x of [{ nombre: '1 kilo', factor: '1.000', precioVenta: kilo, esBase: true, permiteDecimal: true }, { nombre: `Bolsa ${kg} kg`, factor: `${kg}.000`, precioVenta: bolsa }]) await M.PresentacionProducto.create({ forrajeriaId: t.id, productoId: p.id, activo: true, ...x });
+      };
+      await suelto('Agro Can Adultos 15 kg', '1400.00', '19200.00', 15, dibujo(70, 100, [179, 84, 30]));
+      const lista = [['Aceite Natura 900 ml', '2500', 40, 110], ['Bizcochos Don Satur 200 g', '1100'], ['Café La Virginia 250 g', '6890'], ['Coca-Cola 2,25 L', '3900'], ['Leche La Serenísima entera larga vida 1 L', '1480'], ['Puré de tomate Marolio 520 g', '950', 110, 60], ['Yerba Playadito 1 kg', '4300'], ['Zapallo en cubos', '1264350']], ps = [];
+      for (const [nombre, precioVenta, w, h] of lista) { const p = await producto({ nombre, precioVenta }); if (w) await M.Producto.update({ imagen: dibujo(w, h, [200, 40, 40]) }, { where: { id: p.id } }); ps.push(p); }
+      const dentro = (page, sel) => page.locator(sel).evaluateAll(es => es.every(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.top >= 0 && b.bottom <= innerHeight + 1; }));
+      const comun = async (page, nombre) => {
+        const r = await page.evaluate(() => {
+          const v = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden', todo = [...document.querySelectorAll('.modo-facil *')].filter(v);
+          const letra = new Set(todo.filter(e => [...e.childNodes].some(x => x.nodeType === 3 && x.textContent.trim())).map(e => getComputedStyle(e).fontSize));
+          return { ancho: document.documentElement.scrollWidth - innerWidth, letra: [...letra], decimales: /\$[\s\d.]*\d,00/.test(document.querySelector('main').innerText),
+            verdes: todo.filter(e => /^(BUTTON|A)$/.test(e.tagName) && getComputedStyle(e).backgroundColor === 'rgb(11, 107, 79)').map(e => e.innerText.trim()),
+            cortados: todo.filter(e => /^(BUTTON|A|P|STRONG)$/.test(e.tagName) && e.scrollWidth > e.clientWidth + 1 && e.clientWidth).map(e => e.innerText) };
+        });
+        assert.ok(r.ancho <= 1, `${nombre}: se sale del ancho`); assert.equal(r.decimales, false, `${nombre}: importes con ,00`); assert.ok(r.verdes.length <= 1, `${nombre}: un solo botón verde (${r.verdes})`); assert.deepEqual(r.cortados, [], nombre);
+        assert.deepEqual(r.letra.filter(x => !['18px', '19px', '20px', '28px', '40px'].includes(x)), [], `${nombre}: tamaños de letra`);
+      };
+      await Promise.all([[390, 844], [980, 535], [1366, 768]].map(async ([width, height]) => {
+        const page = await entrar(dueno, { width, height }), { boton, foto } = page, w = `diseno-${width}`;
+        await page.route(/imagenes-productos\/prueba-/, r => { const [, an, al, ...c] = r.request().url().match(/prueba-(\d+)-(\d+)-(\d+)-(\d+)-(\d+)/).map(Number); return r.fulfill({ contentType: 'image/png', body: imagen(an * 3, al * 3, c) }); });
+        await expect(page.locator('.mf-inicio-boton')).toHaveCount(5); await foto(`${w}-inicio`); await comun(page, `${w} inicio`);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), `${w}: el inicio entra sin bajar`);
+        await boton('Más opciones').click(); await expect(page.getByRole('link', { name: 'Reportes' })).toBeVisible(); await foto(`${w}-inicio-mas`); await boton('Más opciones').click();
+        await page.getByRole('link', { name: 'Vender', exact: true }).click(); await expect(page.locator('.mf-producto')).toHaveCount(9); await page.waitForTimeout(500);
+        // 0 productos: una fila entera a la vista, alturas parejas y fotos sin deformar.
+        const m = await page.evaluate(() => { const pie = document.querySelector('.mf-lleva-pie').getBoundingClientRect(), tope = innerWidth < 900 ? pie.top : innerHeight, c = [...document.querySelectorAll('.mf-producto')].map(e => e.getBoundingClientRect()), y = c[0].top;
+          return { fila: c.filter(r => r.top === y).every(r => r.bottom <= tope), altos: new Set(c.map(r => Math.round(r.height))).size, fotos: [...document.querySelectorAll('img.mf-p-foto')].map(i => [i.naturalWidth > 0, getComputedStyle(i).objectFit, i.clientWidth]), iconos: document.querySelectorAll('.mf-p-icono svg').length }; });
+        assert.ok(m.fila, `${w}: una fila entera de productos`); assert.equal(m.altos, 1, `${w}: tarjetas de igual altura`); assert.deepEqual(m.fotos, Array(3).fill([true, 'scale-down', 84])); assert.equal(m.iconos, 6);
+        const agro = page.locator('.mf-producto', { hasText: 'Agro Can' }); await expect(agro.getByRole('button')).toHaveText([/^Por kilo\s*\$1\.400$/, /^Bolsa\s*\$19\.200$/]);
+        const barra = async cuando => { assert.ok(await dentro(page, '.mf-total, .mf-lleva-pie .mf-btn-principal'), `${w}: total y Seguir a la vista ${cuando}`); };
+        await barra('con 0'); await expect(boton('Seguir')).toBeDisabled(); await foto(`${w}-vender-0`); await comun(page, `${w} vender 0`);
+        await agro.getByRole('button', { name: /1 kilo/ }).click(); await page.getByLabel('Cantidad en gramos').fill('350'); await boton('Agregar al carrito').click(); await expect(page.locator('.mf-total strong')).toHaveText('$490'); await page.waitForTimeout(2300);
+        await barra('con 1'); await foto(`${w}-vender-1`); await comun(page, `${w} vender 1`);
+        // Toda la tarjeta agrega.
+        for (const [nombre] of lista.slice(0, 7)) await page.locator('.mf-producto', { hasText: nombre }).click({ position: { x: 30, y: 30 } });
+        await expect(page.locator('.mf-carrito li')).toHaveCount(8); await expect(page.locator('.mf-total strong')).toHaveText('$21.610'); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(2300); await barra('con 8'); await foto(`${w}-vender-8`); await comun(page, `${w} vender 8`);
+        if (width < 900) { await expect(page.locator('.mf-carrito')).toBeHidden(); await page.locator('button.mf-total').click(); await foto(`${w}-carrito-abierto`); await comun(page, `${w} carrito`); }
+        await expect(page.getByText('Cambiar precio')).toHaveCount(0); await boton('Más opciones de Yerba Playadito 1 kg').click(); await expect(boton('Cambiar precio')).toBeVisible(); await foto(`${w}-puntos`);
+        await boton('Cambiar precio').click(); await page.getByLabel(/¿Cuánto le cobrás/).fill('4000'); await boton('Usar este precio').click(); await expect(page.locator('.mf-total strong')).toHaveText('$21.310');
+        if (width < 900) { await page.locator('.mf-lleva-cab').getByRole('button', { name: 'Cerrar' }).click(); await expect(page.locator('.mf-carrito')).toBeHidden(); }
+        // Cómo paga: medios, "¿Con cuánto paga?" y el vuelto, sin bajar.
+        await boton('Seguir').click(); const pieY = () => page.locator('.mf-barra-total').evaluate(e => e.getBoundingClientRect().top);
+        const entra = async () => { const y = await pieY(); return page.locator('.mf-medios button, .vc-efectivo, .vc-vuelto').evaluateAll((es, y) => es.every(e => e.getBoundingClientRect().bottom <= y), y); };
+        await expect(page.getByText('¿Con cuánto paga?')).toBeVisible(); assert.ok(await entra(), `${w}: cómo paga entra sin bajar`); await boton('Sumar un billete de $20.000').click(); await boton('Sumar un billete de $2.000').click(); await expect(page.locator('.vc-vuelto')).toContainText('$690'); await foto(`${w}-paga`); assert.ok(await entra(), `${w}: el vuelto también`); await comun(page, `${w} paga`);
+        await boton('Seguir').click(); await foto(`${w}-confirmar`); await comun(page, `${w} confirmar`); await boton('Sí, cobrar').click(); await expect(page.getByText('Listo, venta guardada')).toBeVisible(); await foto(`${w}-listo`); await comun(page, `${w} listo`); await boton('Nueva venta').click();
+        // Ventas hechas
+        await boton('Ver las ventas hechas').click(); await expect(page.locator('.hv-fila').first()).toBeVisible(); await expect(page.getByLabel('Período')).toBeHidden(); await foto(`${w}-hechas`); await comun(page, `${w} hechas`);
+        await page.getByText('Filtrar', { exact: false }).first().click(); await expect(page.getByLabel('Período')).toBeVisible(); await page.getByLabel('Período').selectOption('todo'); await foto(`${w}-hechas-filtros`); await page.locator('.hv-fila').first().click();
+        const x = await boton('Cerrar detalle').boundingBox(); assert.ok(x.width >= 56 && x.height >= 56, `${w}: X grande`); await foto(`${w}-hechas-detalle`); await comun(page, `${w} detalle`); await boton('Cerrar detalle').click();
+        // Caja
+        await page.goto(`${url}/caja`); await expect(page.locator('.caja-facil-hay')).toHaveText(/^Tiene que haber \$[\d.]+ en la caja$/); await expect(page.getByRole('heading', { name: 'Movimientos del turno' })).toBeHidden(); assert.ok(await dentro(page, '.caja-facil .mf-btn-principal')); await foto(`${w}-caja`); await comun(page, `${w} caja`);
+        await page.getByText('Ver detalle', { exact: true }).first().click(); await expect(page.getByRole('heading', { name: 'Movimientos del turno' })).toBeVisible(); await page.screenshot({ path: path.join(SHOTS, `${w}-caja-detalle.png`), fullPage: true });
+        await boton('Cerrar caja').click(); await page.getByLabel('¿Cuánto efectivo contaste realmente?').fill('5000'); await expect(boton('Revisar cierre')).toBeVisible(); await foto(`${w}-caja-cerrar`); assert.deepEqual(page.errores, []);
+      }));
+      ok('diseño a 390x844, 980x535 y 1366x768: inicio sin bajar, una fila de productos, total y Seguir siempre a la vista con 0, 1 y 8, cómo paga sin bajar, un solo botón verde, sin ",00", Caja y Ventas hechas.');
     }
   };
   try { for (const [nombre, correr] of Object.entries(partes)) if (!PARTE || PARTE === nombre) await correr(); }

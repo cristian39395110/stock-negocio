@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../services/api';
-import { pesos } from '../services/mensajesFaciles';
+import { importesFaciles, pesos } from '../services/mensajesFaciles';
 import { RUBROS, nombreRubro } from '../services/rubros';
 import '../styles/admin.css';
 import '../styles/promotores.css';
 import { useAuth } from '../context/AuthContext';
 import RankingPromotores from '../components/RankingPromotores';
 import '../styles/catalogoReferencia.css';
-const money = n => Number(n || 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
+const money = n => importesFaciles() ? pesos(n) : Number(n || 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS' });
 const date = d => d ? new Date(d).toLocaleString('es-AR',{hourCycle:'h23'}) : '—';
 const soloFecha = d => d ? new Date(d).toLocaleDateString('es-AR') : '—';
 // Fecha (AAAA-MM-DD) en hora de Argentina, para los campos de tipo fecha.

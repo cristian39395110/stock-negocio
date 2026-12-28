@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ChevronLeft, ChevronRight, Pencil, Printer, Receipt, RotateCcw, X } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, ListFilter, Pencil, Printer, Receipt, RotateCcw, X } from 'lucide-react';
 import { apiFetch } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import ClaveDueno from './ClaveDueno';
 import { money } from './ComercioUI';
 import { NOMBRE_MEDIO as MEDIOS, imprimirTicket, precioModificado, textoLinea, ticketDeVenta } from '../services/ticketVenta';
@@ -10,6 +11,7 @@ const FacturarVenta = React.lazy(() => import('./FacturarVenta'));
 const ComprobanteVista = React.lazy(() => import('./ComprobanteVista'));
 
 const POR_PAGINA = 20;
+const PERIODOS = { hoy: 'Hoy', ayer: 'Ayer', semana: 'Últimos 7 días', mes: 'Este mes', rango: 'Elegir fechas', todo: 'Todas' };
 
 // Rango de fechas local (día completo) para cada período.
 function rango(periodo, desde, hasta) {
@@ -28,6 +30,7 @@ const motivoAnulacion = v => (String(v.observaciones || '').match(/\[Anulada: ([
 const fechaHora = f => f ? new Date(f).toLocaleString('es-AR', { hourCycle: 'h23', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
 
 export default function HistorialVentas({ usuario, esDueno, productos = [], version = 0, ventaInicial, onAnulada }) {
+  const { modoFacil } = useAuth();
   const [periodo, setPeriodo] = useState('hoy');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
@@ -145,18 +148,12 @@ export default function HistorialVentas({ usuario, esDueno, productos = [], vers
     }
   }
 
-  return (
-    <div className="hv">
+  const filtros = (
       <div className="hv-filtros">
         <label>
           Período
           <select aria-label="Período" value={periodo} onChange={e => setPeriodo(e.target.value)}>
-            <option value="hoy">Hoy</option>
-            <option value="ayer">Ayer</option>
-            <option value="semana">Últimos 7 días</option>
-            <option value="mes">Este mes</option>
-            <option value="rango">Elegir fechas</option>
-            <option value="todo">Todas</option>
+            {Object.entries(PERIODOS).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
           </select>
         </label>
         {periodo === 'rango' && (
@@ -196,6 +193,14 @@ export default function HistorialVentas({ usuario, esDueno, productos = [], vers
           </label>
         )}
       </div>
+  );
+
+  return (
+    <div className="hv">
+      {/* En modo fácil los filtros están guardados; el botón dice qué se está viendo. */}
+      {modoFacil
+        ? <details className="hv-filtrar"><summary><ListFilter size={24} aria-hidden="true" /> Filtrar <span>{PERIODOS[periodo]}{medio || estado || vendedor || soloCambios ? ' y otros filtros' : ''}</span></summary>{filtros}</details>
+        : filtros}
 
       {!esDueno && <p className="muted hv-nota">Ves únicamente las ventas que registraste vos.</p>}
       {error && <p className="error" role="alert">{error}</p>}
@@ -247,7 +252,7 @@ export default function HistorialVentas({ usuario, esDueno, productos = [], vers
                 <h3><Receipt size={18} /> Venta #{seleccion.id}</h3>
                 <small>{new Date(seleccion.createdAt).toLocaleString('es-AR',{hourCycle:'h23'})} · {seleccion.vendedor?.nombre || '—'} · {MEDIOS[seleccion.medioPago] || seleccion.medioPago}{seleccion.medioPago === 'mixto' && seleccion.montoEfectivo != null && ` (${money(seleccion.montoEfectivo)} efectivo + ${money(seleccion.montoTransferencia)} transferencia)`}</small>
               </div>
-              <button type="button" className="hv-cerrar" aria-label="Cerrar detalle" onClick={() => setSeleccion(null)}><X size={18} /></button>
+              <button type="button" className="hv-cerrar" aria-label="Cerrar detalle" onClick={() => setSeleccion(null)}><X size={modoFacil ? 34 : 18} /></button>
             </header>
 
             {seleccion.estado === 'anulada' && (
@@ -268,7 +273,7 @@ export default function HistorialVentas({ usuario, esDueno, productos = [], vers
                     <strong>{d.nombreProducto}</strong>
                     <small>{textoLinea(d)}</small>
                     {d.descripcionPromocion && (
-                      <small className={precioModificado(d) ? 'hv-manual' : 'hv-promo'}>{d.descripcionPromocion}</small>
+                      <small className={precioModificado(d) ? 'hv-manual' : 'hv-promo'}>{modoFacil ? d.descripcionPromocion.replace(/\(lista (\d+(?:\.\d+)?)\)/, (_, n) => `(lista ${money(n)})`) : d.descripcionPromocion}</small>
                     )}
                     {d.estadoDevolucion && <small className="muted">Devuelto {d.estadoDevolucion}</small>}
                   </div>

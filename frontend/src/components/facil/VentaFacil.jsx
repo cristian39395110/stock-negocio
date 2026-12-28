@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, History, MessageCircle, Minus, Pencil, Plus, Printer, Receipt, Scale, ScanLine, ShoppingCart, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Ellipsis, History, MessageCircle, Minus, Pencil, Plus, Printer, Receipt, Scale, ScanLine, Search, ShoppingCart, Trash2, X } from 'lucide-react';
 import ImagenProducto from '../ImagenProducto';
+import { iconoProducto } from './iconoProducto';
 import PagoEfectivo, { VueltoEfectivo } from '../PagoEfectivo';
 import { cantidad as formatoNumero } from '../ComercioUI';
 import { nombreProducto } from '../../services/productoDescripcion';
@@ -14,6 +15,61 @@ const COMO_PAGA = {
   mercado_pago: 'con Mercado Pago', mixto: 'una parte en efectivo y otra por transferencia'
 };
 
+// Desde 900 px "Lo que lleva" va fijo a la derecha; en pantallas más chicas se abre desde la barra de abajo.
+function usePantallaAncha() {
+  const consulta = window.matchMedia('(min-width: 900px)');
+  const [ancha, setAncha] = useState(consulta.matches);
+  useEffect(() => {
+    const cambio = e => setAncha(e.matches);
+    consulta.addEventListener('change', cambio);
+    return () => consulta.removeEventListener('change', cambio);
+  }, []);
+  return ancha;
+}
+
+/** Foto entera del producto; si no hay, un ícono según lo que es. */
+function FotoProductoFacil({ producto }) {
+  const Icono = iconoProducto(producto);
+  return <ImagenProducto src={producto.imagen} className="mf-p-foto" alternativa={<span className="mf-p-foto mf-p-icono" aria-hidden="true"><Icono size={40} /></span>} />;
+}
+
+/**
+ * Tarjeta de un producto. Si se vende de una sola forma, toda la tarjeta agrega; si no, un botón por forma
+ * ("Por kilo $1.400" y "Bolsa $19.200").
+ */
+function TarjetaProducto({ producto: p, onElegir }) {
+  const formas = (p.presentaciones || []).filter(pr => pr.activo !== false), hay = Number(p.stock) > 0;
+  const sueltas = formas.filter(pr => esSuelto(p, pr));
+  const datos = pr => {
+    if (!esSuelto(p, pr)) {
+      // "Bolsa 15 kg" al lado de "Por kilo" se lee mejor como "Bolsa": el tamaño ya está en el nombre del producto.
+      const corto = sueltas.length === 1 && formas.length === 2 ? pr.nombre.replace(/\s+(de\s+)?\d[\d.,]*\s*(kg|kilos?|l|lts?|litros?)\.?$/i, '') : pr.nombre;
+      return { nombre: corto || pr.nombre, precio: pesos(pr.precioVenta) };
+    }
+    const t = textoSuelto(p, pr);
+    return sueltas.length > 1 ? { nombre: pr.nombre, precio: pesos(pr.precioVenta) } : { nombre: t.porUnidad === 'el litro' ? 'Por litro' : 'Por kilo', precio: pesos(t.precio), unidad: t.porUnidad };
+  };
+  const etiqueta = pr => `Agregar ${nombreProducto(p)} - ${pr.nombre}`;
+  const arriba = <span className="mf-p-arriba"><FotoProductoFacil producto={p} /><span className="mf-p-texto"><b>{nombreProducto(p)}</b><span>{textoQuedan(p)}</span></span></span>;
+  if (formas.length === 1) {
+    const d = datos(formas[0]);
+    return (
+      <button type="button" className="mf-producto mf-producto-entero" disabled={!hay} aria-label={etiqueta(formas[0])} onClick={() => onElegir(p, formas[0])}>
+        {arriba}
+        <span className="mf-p-precio"><strong>{d.precio}{d.unidad ? ` ${d.unidad}` : ''}</strong> {hay && <Plus size={28} aria-hidden="true" />}</span>
+      </button>
+    );
+  }
+  return (
+    <article className="mf-producto">
+      {arriba}
+      <div className="mf-p-formas">
+        {formas.map(pr => { const d = datos(pr); return <button key={pr.id} type="button" disabled={!hay} aria-label={etiqueta(pr)} onClick={() => onElegir(p, pr)}><span>{d.nombre}</span> <strong>{d.precio}</strong></button>; })}
+      </div>
+    </article>
+  );
+}
+
 /**
  * Venta en 3 pasos para el modo fácil. No tiene lógica propia: el carrito, el total, el vuelto, el stock, la caja y
  * el cobro son los mismos de la pantalla de Ventas, que los pasa en `v`.
@@ -22,9 +78,22 @@ export default function VentaFacil({ v }) {
   const [cuantos, setCuantos] = useState(12);
   const { cart, paso, setPaso, medio, total, confirmacion, faltantesLinea } = v;
   const hayFaltantes = faltantesLinea.some(Boolean);
+  const ancha = usePantallaAncha();
+  const [abierto, setAbierto] = useState(false), [menu, setMenu] = useState(null);
+  const verLleva = abierto && !ancha && paso === 'elegir' && !confirmacion;
+  // Si algo no alcanza, en el celular se abre el carrito: ahí se corrige.
+  useEffect(() => { if (hayFaltantes && paso === 'elegir') setAbierto(true); }, [hayFaltantes, paso]);
+  useEffect(() => { if (!cart.length) setAbierto(false); }, [cart.length]);
+  useEffect(() => {
+    if (!verLleva) return undefined;
+    const previo = document.body.style.overflow, tecla = e => { if (e.key === 'Escape' && !document.querySelector('.vf-fondo')) setAbierto(false); };
+    document.body.style.overflow = 'hidden'; window.addEventListener('keydown', tecla);
+    return () => { document.body.style.overflow = previo; window.removeEventListener('keydown', tecla); };
+  }, [verLleva]);
   const cuenta = v.online && cart.length > 0 && v.calculando;
   const volver = (a, texto) => <button type="button" className="mf-btn" onClick={() => { setPaso(a); window.scrollTo(0, 0); }}><ArrowLeft size={26} aria-hidden="true" /> {texto}</button>;
   const seguir = (a, texto, puede) => <button type="button" className="mf-btn mf-btn-principal" disabled={!puede} onClick={() => { setPaso(a); window.scrollTo(0, 0); }}>{texto} <ArrowRight size={26} aria-hidden="true" /></button>;
+  const titulo = (texto, n) => <div className="mf-titulo"><h1>{texto}</h1><p className="mf-paso">Paso {n} de 3</p></div>;
   const barra = botones => (
     <div className="mf-barra-total">
       <p className="mf-total"><span>{medio === 'fiado' && paso !== 'elegir' ? 'Total a fiar' : 'Total'}</span> <strong>{pesos(total)}</strong></p>
@@ -61,15 +130,14 @@ export default function VentaFacil({ v }) {
   const lineas = (
     <ul className="mf-carrito" aria-label="Lo que estás vendiendo">
       {cart.map((i, index) => {
-        const falta = faltantesLinea[index], nombre = nombreProducto(i.producto), pesable = i.presentacion.permiteDecimal === true;
+        const falta = faltantesLinea[index], nombre = nombreProducto(i.producto), pesable = i.presentacion.permiteDecimal === true, clave = `${i.producto.id}-${i.presentacion.id}`;
         return (
           <li key={`${i.producto.id}-${i.presentacion.id}`} data-linea={`${i.producto.id}-${i.presentacion.id}`} className={falta ? 'mf-falta' : ''}>
-            <ImagenProducto src={i.producto.imagen} className="mf-foto-chica" />
             <div className="mf-linea-texto"><strong>{nombre}</strong><span>{esSuelto(i.producto, i.presentacion) ? `Suelto · ${pesos(textoSuelto(i.producto, i.presentacion).precio)} ${textoSuelto(i.producto, i.presentacion).porUnidad}` : `${i.presentacion.nombre} · ${pesos(i.presentacion.precioVenta)}`}</span>{v.promoDe(i) && <span className="mf-promo">{v.promoDe(i)}</span>}{i.precioManual && <span>Precio cambiado{i.autorizo ? ` · autorizó ${i.autorizo}` : ''}</span>}</div>
             <strong className="mf-linea-total">{pesos(v.totalDe(i))}</strong>
             <div className="mf-linea-botones">
               {pesable ? (
-                <button type="button" className="mf-btn" onClick={() => v.editarPeso(index)}><Scale size={24} aria-hidden="true" /> {formatoCantidad(Number(i.cantidad) * Number(i.presentacion.factor || 1), i.producto.unidadBase || i.producto.unidadVenta)} · Cambiar</button>
+                <button type="button" className="mf-btn" aria-label={`Cambiar cantidad de ${nombre}: ${formatoCantidad(Number(i.cantidad) * Number(i.presentacion.factor || 1), i.producto.unidadBase || i.producto.unidadVenta)}`} onClick={() => v.editarPeso(index)}><Scale size={24} aria-hidden="true" /> {formatoCantidad(Number(i.cantidad) * Number(i.presentacion.factor || 1), i.producto.unidadBase || i.producto.unidadVenta)}</button>
               ) : (
                 <div className="mf-cantidad">
                   <button type="button" aria-label={`Uno menos de ${nombre}`} disabled={Number(i.cantidad) <= 1} onClick={() => v.pasoCantidad(index, -1)}><Minus size={26} aria-hidden="true" /></button>
@@ -78,10 +146,15 @@ export default function VentaFacil({ v }) {
                 </div>
               )}
               <button type="button" className="mf-btn" onClick={() => v.quitar(index)}><Trash2 size={24} aria-hidden="true" /> Sacar</button>
-              {i.precioManual
-                ? <button type="button" className="mf-btn" onClick={() => v.volverPrecio(index)}>Volver al precio normal</button>
-                : <button type="button" className="mf-btn" onClick={() => v.cambiarPrecio(index)}><Pencil size={24} aria-hidden="true" /> Cambiar precio</button>}
+              <button type="button" className="mf-btn mf-puntos" aria-label={`Más opciones de ${nombre}`} aria-expanded={menu === clave} onClick={() => setMenu(m => (m === clave ? null : clave))}><Ellipsis size={28} aria-hidden="true" /></button>
             </div>
+            {menu === clave && (
+              <div className="mf-menu">
+                {i.precioManual
+                  ? <button type="button" className="mf-btn" onClick={() => { setMenu(null); v.volverPrecio(index); }}>Volver al precio normal</button>
+                  : <button type="button" className="mf-btn" onClick={() => { setMenu(null); v.cambiarPrecio(index); }}><Pencil size={24} aria-hidden="true" /> Cambiar precio</button>}
+              </div>
+            )}
             {v.edicionPrecio(index)}
             {falta && (
               <div className="mf-aviso mf-aviso-rojo" role="alert">
@@ -100,9 +173,9 @@ export default function VentaFacil({ v }) {
   if (paso === 'pagar') {
     return (
       <div className="mf-pagina mf-con-barra">
-        <p className="mf-paso">Paso 2 de 3</p>
-        <h1>¿Cómo paga?</h1>
+        {titulo('¿Cómo paga?', 2)}
         {avisos}
+        <div className="mf-pago">
         <div className="mf-medios" role="group" aria-label="Medio de pago">
           {v.medios.map(([id, texto]) => {
             const Icono = v.iconoMedio[id];
@@ -117,6 +190,7 @@ export default function VentaFacil({ v }) {
           </div>
         )}
         {medio === 'fiado' && <div className="mf-tarjeta">{v.selectorFiado}</div>}
+        </div>
         {barra(<>{volver('elegir', 'Volver a los productos')}{seguir('confirmar', 'Seguir', v.pagoListo && !hayFaltantes && cart.length > 0)}</>)}
       </div>
     );
@@ -126,14 +200,13 @@ export default function VentaFacil({ v }) {
     const a = medio === 'fiado' ? v.clienteFiado?.nombre : null;
     return (
       <div className="mf-pagina mf-con-barra">
-        <p className="mf-paso">Paso 3 de 3</p>
-        <h1>¿Está todo bien?</h1>
+        {titulo('¿Está todo bien?', 3)}
         {avisos}
         <div className="mf-tarjeta">
           <p className="mf-resumen">{a ? <>Vas a fiarle <strong>{pesos(total)}</strong> a <strong>{a}</strong></> : <>Vas a cobrar <strong>{pesos(total)}</strong> {COMO_PAGA[medio]}</>}</p>
           {v.vuelto !== null && <p className="mf-vuelto">Le das de vuelto <strong>{pesos(v.vuelto)}</strong></p>}
           {medio === 'mixto' && v.mixtoValido && <p>{pesos(total - v.transferencia)} en efectivo y {pesos(v.transferencia)} por transferencia.</p>}
-          <ul className="mf-resumen-lista">{cart.map(i => <li key={`${i.producto.id}-${i.presentacion.id}`}><span>{formatoNumero(i.cantidad)} × {nombreProducto(i.producto)}</span> <strong>{pesos(v.totalDe(i))}</strong></li>)}{v.descuentos > 0 && <li><span>Descuentos y promociones</span> <strong>− {pesos(v.descuentos)}</strong></li>}</ul>
+          <ul className="mf-resumen-lista">{cart.map(i => <li key={`${i.producto.id}-${i.presentacion.id}`}><span>{esSuelto(i.producto, i.presentacion) ? formatoCantidad(Number(i.cantidad) * Number(i.presentacion.factor || 1), i.producto.unidadBase || i.producto.unidadVenta) : formatoNumero(i.cantidad)} × {nombreProducto(i.producto)}</span> <strong>{pesos(v.totalDe(i))}</strong></li>)}{v.descuentos > 0 && <li><span>Descuentos y promociones</span> <strong>− {pesos(v.descuentos)}</strong></li>}</ul>
         </div>
         {v.campoDescuento}
         {barra(<>{volver('pagar', 'Volver')}<button type="button" className="mf-btn mf-btn-principal" disabled={!v.puedeConfirmar} onClick={v.confirmar}><CheckCircle2 size={26} aria-hidden="true" /> {v.busy ? 'Guardando…' : cuenta ? 'Haciendo la cuenta…' : medio === 'fiado' ? 'Sí, fiar' : 'Sí, cobrar'}</button></>)}
@@ -141,37 +214,46 @@ export default function VentaFacil({ v }) {
     );
   }
 
+  const lleva = cart.length ? `Lleva ${cart.length} producto${cart.length === 1 ? '' : 's'}` : 'Lo que lleva';
   return (
-    <div className="mf-pagina mf-con-barra">
-      <p className="mf-paso">Paso 1 de 3</p>
-      <h1>¿Qué lleva?</h1>
-      {avisos}
-      <label className="mf-campo">Escaneá el producto o escribí el nombre
-        <input ref={v.buscadorRef} aria-label="Escaneá el producto o escribí el nombre" autoComplete="off" value={v.q} onChange={e => { v.setQ(e.target.value); setCuantos(12); }} onKeyDown={v.enterBusqueda} />
-      </label>
-      <button type="button" className="mf-btn" onClick={v.abrirCamara}><ScanLine size={26} aria-hidden="true" /> Escanear con la cámara</button>
-      {cart.length > 0 && <section aria-label="Venta"><h2><ShoppingCart size={26} aria-hidden="true" /> Lleva {cart.length} producto{cart.length === 1 ? '' : 's'}</h2>{lineas}</section>}
-      <section aria-label="Productos">
-        <h2>{v.q.trim() ? 'Encontré esto' : 'Tus productos'}</h2>
-        <div className="mf-productos">
-          {v.visible.slice(0, cuantos).map(p => (
-            <article key={p.id} className="mf-tarjeta mf-producto">
-              <ImagenProducto src={p.imagen} className="mf-foto-producto" />
-              <h3>{nombreProducto(p)}</h3>
-              <p>{textoQuedan(p)}</p>
-              {(p.presentaciones || []).filter(pr => pr.activo !== false).map(pr => (
-                <button key={pr.id} type="button" className="mf-btn mf-agregar" disabled={!(Number(p.stock) > 0)} aria-label={`Agregar ${nombreProducto(p)} - ${pr.nombre}`} onClick={() => (pr.permiteDecimal ? v.fraccionar(p, pr) : v.add(p, pr))}>
-                  <Plus size={24} aria-hidden="true" /> <span>{esSuelto(p, pr) ? textoSuelto(p, pr).nombre : pr.nombre}</span> <strong>{esSuelto(p, pr) ? `${pesos(textoSuelto(p, pr).precio)} ${textoSuelto(p, pr).porUnidad}` : pesos(pr.precioVenta)}</strong>
-                </button>
-              ))}
-            </article>
-          ))}
+    <div className="mf-pagina mf-vender">
+      <div className="mf-elegir">
+        {titulo('¿Qué lleva?', 1)}
+        {avisos}
+        <div className="mf-buscar">
+          <label>
+            <Search size={24} aria-hidden="true" />
+            <input ref={v.buscadorRef} aria-label="Escaneá el producto o escribí el nombre" placeholder={ancha ? 'Escaneá o escribí el nombre' : 'Buscar producto'} autoComplete="off" value={v.q} onChange={e => { v.setQ(e.target.value); setCuantos(12); }} onKeyDown={v.enterBusqueda} />
+          </label>
+          <button type="button" className="mf-btn" aria-label="Escanear con la cámara" onClick={v.abrirCamara}><ScanLine size={26} aria-hidden="true" /> Cámara</button>
         </div>
-        {!v.visible.length && <p className="mf-aviso">No lo encontré. Probá con otra palabra del nombre.</p>}
-        {v.visible.length > cuantos && <button type="button" className="mf-btn" onClick={() => setCuantos(c => c + 12)}><Plus size={26} aria-hidden="true" /> Mostrar más productos</button>}
+        <section aria-label="Productos">
+          <h2>{v.q.trim() ? 'Encontré esto' : 'Tus productos'}</h2>
+          <div className="mf-productos">
+            {v.visible.slice(0, cuantos).map(p => <TarjetaProducto key={p.id} producto={p} onElegir={(x, pr) => (pr.permiteDecimal ? v.fraccionar(x, pr) : v.add(x, pr))} />)}
+          </div>
+          {!v.visible.length && <p className="mf-aviso">No lo encontré. Probá con otra palabra del nombre.</p>}
+        </section>
+        <div className="mf-botones">
+          {v.visible.length > cuantos && <button type="button" className="mf-btn" onClick={() => setCuantos(c => c + 12)}><Plus size={26} aria-hidden="true" /> Mostrar más productos</button>}
+          <button type="button" className="mf-btn" onClick={v.verHechas}><History size={26} aria-hidden="true" /> Ver las ventas hechas</button>
+        </div>
+      </div>
+
+      {verLleva && <div className="mf-velo" role="presentation" onClick={() => setAbierto(false)} />}
+      <section className={`mf-lleva${verLleva ? ' mf-abierto' : ''}`} aria-label="Lo que lleva">
+        <div className="mf-lleva-cab">
+          <ShoppingCart size={26} aria-hidden="true" /> <h2>{lleva}</h2>
+          {!ancha && <button type="button" className="mf-btn" onClick={() => setAbierto(false)}><X size={26} aria-hidden="true" /> Cerrar</button>}
+        </div>
+        {cart.length ? lineas : <div className="mf-lleva-vacio"><ShoppingCart size={48} aria-hidden="true" /><p>Todavía no hay productos.</p></div>}
+        <div className="mf-lleva-pie">
+          {ancha
+            ? <p className="mf-total"><span>Total</span> <strong>{pesos(total)}</strong></p>
+            : <button type="button" className="mf-total" aria-expanded={verLleva} onClick={() => setAbierto(a => !a)}><span><ShoppingCart size={22} aria-hidden="true" /> {cart.length ? `Lleva ${cart.length}` : 'Total'} {verLleva ? <ChevronDown size={22} aria-hidden="true" /> : <ChevronUp size={22} aria-hidden="true" />}</span> <strong>{pesos(total)}</strong></button>}
+          {seguir('pagar', 'Seguir', cart.length > 0 && !hayFaltantes)}
+        </div>
       </section>
-      <button type="button" className="mf-btn" onClick={v.verHechas}><History size={26} aria-hidden="true" /> Ver las ventas hechas</button>
-      {barra(seguir('pagar', 'Seguir', cart.length > 0 && !hayFaltantes))}
     </div>
   );
 }

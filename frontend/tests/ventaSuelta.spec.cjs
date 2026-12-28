@@ -108,10 +108,10 @@ test('vista en lista y Caja rápida: "Agregar" también pregunta el peso', async
   await expect(e.confirmar).toBeEnabled(); await e.confirmar.click(); await expect.poll(() => e.ventas.length).toBe(1); expect(e.ventas[0].detalles).toEqual([{ productoId: 1, presentacionId: 10, cantidad: '0.500' }]); expect(e.errores).toEqual([]);
 });
 
-test('modo fácil: los textos dicen Suelto y abre la misma ventana', async ({ page }) => {
+test('modo fácil: "Por kilo" y "Bolsa", y abre la misma ventana', async ({ page }) => {
   const e = await abrir(page, { ancho: 390, facil: true });
-  const boton = e.agregar('Agro Can 15 KG - 1 kilo'); await expect(boton).toContainText(/Suelto: gramos o kilos\s*\$\s1\.400 el kilo/); await boton.evaluate(b => b.scrollIntoView({ block: 'center' })); await e.foto('7-facil'); await boton.click(); await e.gramos(350); await e.alCarrito();
-  await expect(page.locator('.mf-carrito li')).toContainText('350 g'); await expect(page.locator('.mf-carrito li')).toContainText(/Suelto · \$\s1\.400 el kilo/);
+  const boton = e.agregar('Agro Can 15 KG - 1 kilo'); await expect(boton).toContainText(/Por kilo\s*\$1\.400/); await boton.evaluate(b => b.scrollIntoView({ block: 'center' })); await e.foto('7-facil'); await boton.click(); await e.gramos(350); await e.alCarrito();
+  await expect(page.locator('.mf-carrito li')).toContainText('350 g'); await expect(page.locator('.mf-carrito li')).toContainText(/Suelto · \$1\.400 el kilo/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1); expect(e.errores).toEqual([]);
 });
 

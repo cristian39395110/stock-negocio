@@ -1,8 +1,12 @@
-// Textos cortos y claros. pesos: "$ 700" (con centavos solo si los tiene).
+// Textos cortos y claros. pesos: "$ 700" (con centavos solo si los tiene); en modo fácil, "$700".
+// AuthContext avisa si el usuario está en modo fácil: así todos los importes de la pantalla salen iguales.
+let facil = false;
+export const usarImportesFaciles = v => { facil = v; };
+export const importesFaciles = () => facil;
 export const pesos = v => {
   const n = Math.round(Number(v || 0) * 100) / 100;
   const d = Number.isInteger(n) ? 0 : 2;
-  return `$\u00a0${n.toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' })}`;
+  return `${n < 0 ? '-' : ''}$${facil ? '' : '\u00a0'}${Math.abs(n).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' })}`;
 };
 
 // "Queda 1 unidad", "Quedan 31 unidades", "Quedan 2,5 kg".

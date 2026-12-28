@@ -1,17 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Boxes, CirclePlus, CreditCard, FileSpreadsheet, FileText, History, LogOut, NotebookPen, Receipt, Search, ShoppingCart, Sparkles, Tags, TrendingUp, Truck, Users, Wallet, BarChart3, BadgeCheck
+  Boxes, ChevronDown, ChevronUp, CirclePlus, CreditCard, FileSpreadsheet, FileText, History, LayoutGrid, LogOut, NotebookPen, Receipt, Search, ShoppingCart, Sparkles, Tags, TrendingUp, Truck, Users, Wallet, BarChart3, BadgeCheck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import ModoFacilSwitch from '../components/ModoFacilSwitch';
 
 const PRINCIPALES = [
   ['/ventas', 'Vender', ShoppingCart, 'mf-verde'],
-  ['/buscar-precio', 'Buscar precio', Search],
-  ['/ingreso-mercaderia', 'Llegó mercadería', Truck],
-  ['/fiados', 'Fiados', NotebookPen],
-  ['/caja', 'Caja', Wallet]
+  ['/buscar-precio', 'Buscar precio', Search, 'mf-azul'],
+  ['/ingreso-mercaderia', 'Llegó mercadería', Truck, 'mf-ambar'],
+  ['/fiados', 'Fiados', NotebookPen, 'mf-lila'],
+  ['/caja', 'Caja', Wallet, 'mf-rosa']
 ];
 const OTRAS = [
   ['/ventas?ver=hechas', 'Ventas hechas', History],
@@ -33,22 +33,25 @@ const OTRAS = [
 export default function InicioFacilPage() {
   const { usuario, esDueno, esSuperadmin, logout } = useAuth();
   const dueno = esDueno || esSuperadmin;
+  const [mas, setMas] = useState(false);
   return (
     <div className="mf-pagina">
       <h1>Hola, {String(usuario?.nombre || '').split(' ')[0]}. ¿Qué querés hacer?</h1>
       <nav className="mf-inicio" aria-label="Lo principal">
-        {PRINCIPALES.map(([ruta, texto, Icono, clase = '']) => (
-          <Link key={ruta} to={ruta} className={`mf-inicio-boton ${clase}`}><Icono size={44} aria-hidden="true" /> <span>{texto}</span></Link>
+        {PRINCIPALES.map(([ruta, texto, Icono, clase]) => (
+          <Link key={ruta} to={ruta} className={`mf-inicio-boton ${clase}`}><span className="mf-inicio-icono"><Icono size={clase === 'mf-verde' ? 44 : 32} aria-hidden="true" /></span> <span>{texto}</span></Link>
         ))}
       </nav>
-      <section aria-labelledby="mf-mas">
-        <h2 id="mf-mas">Más opciones</h2>
-        <div className="mf-inicio-otras">
+      <div className="mf-inicio-pie">
+        <button type="button" className="mf-btn mf-fila" aria-expanded={mas} onClick={() => setMas(m => !m)}><LayoutGrid size={26} aria-hidden="true" /> Más opciones {mas ? <ChevronUp size={26} aria-hidden="true" /> : <ChevronDown size={26} aria-hidden="true" />}</button>
+        <ModoFacilSwitch />
+      </div>
+      {mas && (
+        <nav className="mf-inicio-otras" aria-label="Más opciones">
           {OTRAS.filter(o => dueno || !o[3]).map(([ruta, texto, Icono]) => <Link key={ruta} to={ruta} className="mf-btn"><Icono size={26} aria-hidden="true" /> {texto}</Link>)}
           <button type="button" className="mf-btn" onClick={logout}><LogOut size={26} aria-hidden="true" /> Cerrar sesión</button>
-        </div>
-      </section>
-      <ModoFacilSwitch />
+        </nav>
+      )}
     </div>
   );
 }
