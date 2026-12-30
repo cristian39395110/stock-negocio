@@ -20,7 +20,7 @@ if (($llave -join "`n") -notmatch '(?s)^-----BEGIN OPENSSH PRIVATE KEY-----.+---
 Set-Clipboard -Value ($llave -join "`n")
 Remove-Item -Recurse -Force $temporal
 Write-Host "`nListo. La llave quedó COPIADA (no se muestra)." -ForegroundColor Green
-Write-Host 'Pegala ahora en GitHub, en el secreto VPS_LLAVE. No la pegues en ningún otro lado, tampoco en el chat.'
+Write-Host 'Pegala ahora en GitHub, en el secreto STOCKSECRET. No la pegues en ningún otro lado, tampoco en el chat.'
 Start-Process 'https://github.com/cristian39395110/stock-negocio/settings/secrets/actions/new'
 Read-Host 'Cuando la hayas guardado en GitHub, apretá Enter para borrarla del portapapeles' | Out-Null
 Set-Clipboard -Value ' '

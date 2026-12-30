@@ -30,7 +30,7 @@ Programa de control de stock para varios negocios (forrajerías, almacenes, kios
 - **Botón de GitHub** (el dueño lo usa desde el celular, con la PC apagada): repo privado `cristian39395110/stock-negocio` → Actions → "Subir al VPS" → Run workflow, en `main`. Prueba, compila, arma el paquete y actualiza. `.github/workflows/subir-vps.yml`.
   - Nunca sube solo: con cada push o pull request únicamente prueba (`scripts/pruebas-nube.sh`). Claude no toca el botón: lo toca el dueño.
   - Si la versión trae una migración nueva o cambiada, se frena, muestra el script con el SQL y no sube nada hasta que el dueño lo repita con la casilla "Ya vi el SQL y autorizo cambios en la base".
-  - La llave (secreto `VPS_LLAVE`) solo puede llamar a `recibir-github.sh` en el VPS. Se crea o se cambia con `.\deploy\instalar-boton.ps1`. Igual, el programa corre como root: quien pueda cambiar `main` y tocar el botón puede correr código en el VPS.
+  - La llave (secreto `STOCKSECRET`) solo puede llamar a `recibir-github.sh` en el VPS. Se crea o se cambia con `.\deploy\instalar-boton.ps1`. Igual, el programa corre como root: quien pueda cambiar `main` y tocar el botón puede correr código en el VPS.
   - Si cambia `recibir-github.sh`, hay que volver a correr `instalar-boton.ps1`.
 - Al terminar un cambio en la nube: dejarlo en una rama con pull request, decirle al dueño en palabras simples qué cambió, y mostrarle el SQL si lo hay. Él hace Merge y después toca el botón.
 - En la nube, si se agrega una migración, sumar también la tabla o columna a `deploy/esquema-base.sql` a mano (la PC lo genera sola desde su base).

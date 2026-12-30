@@ -76,11 +76,11 @@ jobs:
       # Acá no se instala ni se corre nada de terceros: es el único paso que ve la llave.
       - name: Actualizar
         env:
-          VPS_LLAVE: ${{ secrets.VPS_LLAVE }}
+          VPS_LLAVE: ${{ secrets.STOCKSECRET }}
           ORDEN: ${{ inputs.cambios_en_base && 'subir-con-base' || 'subir' }}
         run: |
           set -o pipefail
-          if [ -z "$VPS_LLAVE" ]; then echo "::error::Falta cargar el secreto VPS_LLAVE en GitHub."; exit 1; fi
+          if [ -z "$VPS_LLAVE" ]; then echo "::error::Falta cargar el secreto STOCKSECRET en GitHub."; exit 1; fi
           umask 077
           printf '%s\n' "$VPS_LLAVE" | tr -d '\r' > "$RUNNER_TEMP/llave"
           codigo=0
