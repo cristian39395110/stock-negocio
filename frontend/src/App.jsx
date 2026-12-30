@@ -4,6 +4,7 @@ import ProductosComercioPage from './pages/ProductosComercioPage';
 import VentasComercioPage from './pages/VentasComercioPage';
 import InicioFacilPage from './pages/InicioFacilPage';
 import BuscarPrecioPage from './pages/BuscarPrecioPage';
+import LoginPage from './pages/LoginPage';
 import ModoFacilSwitch from './components/ModoFacilSwitch';
 import { ArrowLeft } from 'lucide-react';
 import './styles/modoFacil.css';
@@ -64,20 +65,6 @@ class PantallaSegura extends Component {
   }
 }
 
-function Login() {
-  const { login } = useAuth();
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function submit(e) {
-    e.preventDefault(); setBusy(true); setError('');
-    const data = new FormData(e.currentTarget);
-    try { await login(data.get('usuario'), data.get('password')); }
-    catch (err) { setError(err.message); }
-    finally { setBusy(false); }
-  }
-  return <main className="login"><form className="panel" onSubmit={submit}><span className="eyebrow">GESTIÓN PARA TU NEGOCIO</span><h1>Cuenta Clara</h1><p>Ingresá a tu negocio</p><label>Usuario<input name="usuario" autoComplete="username" required /></label><label>Contraseña<input name="password" type="password" autoComplete="current-password" required /></label>{error && <p role="alert" className="error">{error}</p>}<button disabled={busy} className="btn btn-primary">{busy ? 'Ingresando…' : 'Ingresar'}</button></form></main>;
-}
-
 export default function App() {
   const location=useLocation();
   const { usuario, cargando, logout, esSuperadmin, esDueno, esPromotor, mirando, salirDeMirar, modoFacil, avisoTolerancia, bloqueoSuspension } = useAuth();
@@ -98,7 +85,7 @@ export default function App() {
   }, [usuario?.id, esSuperadmin, esPromotor, !!mirando]);
   if(location.pathname==='/escaner')return <PantallaSegura><EscanerCelularPage/></PantallaSegura>;
   if (cargando) return <main className="login">Cargando sesión…</main>;
-  if (!usuario) return <Login />;
+  if (!usuario) return <LoginPage />;
   // Promotor: solo su panel (alta de negocios, sus negocios, ranking y comisiones).
   if (esPromotor) return <div className="shell"><aside className="sidebar"><div><h2 className="sidebar-negocio">Promotores</h2><p className="sidebar-marca">con <strong>Cuenta Clara</strong></p></div><nav><NavLink to="/promotor">Mi panel</NavLink></nav><footer><strong>{usuario.nombre}</strong><small>promotor</small><button className="btn btn-secondary" onClick={logout}>Cerrar sesión</button></footer></aside><main className="workspace"><PantallaSegura key={location.pathname}><Routes><Route path="/promotor" element={<PromotorPage />} /><Route path="*" element={<Navigate replace to="/promotor" />} /></Routes></PantallaSegura></main></div>;
   const owner = esDueno || esSuperadmin;
