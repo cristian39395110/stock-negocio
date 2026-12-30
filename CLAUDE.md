@@ -10,6 +10,10 @@ Programa de control de stock para varios negocios (forrajerías, almacenes, kios
 
 ## Probar en la nube
 - `npm ci` en `backend` y `frontend`, un MariaDB/MySQL vacío (root sin clave) y `DB_HOST=127.0.0.1 DB_PORT=3306 bash scripts/pruebas-nube.sh`. No hay `.env` ni hace falta.
+- **Probar según el tamaño del cambio** (al dueño le resultó muy lento). El pull request y el Merge ya corren `pruebas-nube.sh` en GitHub y frenan la subida si algo falla: no repetirla entera antes por las dudas.
+  - Solo textos, colores o acomodar una pantalla: instalar solo `frontend`, compilar y mirar una captura en celular y en PC. Sin base de datos ni pruebas del backend.
+  - Cambia cómo funciona una pantalla: lo anterior más la prueba de esa pantalla.
+  - Toca ventas, stock, caja, fiados, precios, permisos, ingreso de usuarios, datos entre negocios o la base: todas las pruebas de esa parte, siempre, aunque tarde.
 
 ## Probar en la PC
 - MySQL de XAMPP en el puerto 3306: `C:\xampp\mysql\bin\mysqld.exe --defaults-file=C:\xampp\mysql\bin\my.ini`.
