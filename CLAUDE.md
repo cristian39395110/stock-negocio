@@ -39,6 +39,7 @@ Programa de control de stock para varios negocios (forrajerías, almacenes, kios
 - `deploy/actualizar.sh` respalda la base y después corre cada script de `deploy/migraciones.txt` con `--aplicar --produccion-autorizada`. Todos son idempotentes y solo agregan lo que falta.
 
 ## Reglas del dueño
+- **Al empezar cada sesión en la PC, antes de tocar nada: `git pull --ff-only`.** El dueño trabaja también desde el celular y no se va a acordar. Si no se puede (hay cambios sin guardar o las dos partes avanzaron), explicárselo y resolverlo sin perder nada.
 - Mostrar el SQL antes de cualquier cambio en la base del VPS. Nada de migraciones sin su "dale".
 - Nunca pedir, mostrar ni guardar contraseñas, claves ni el contenido del `.env`. Los comandos del VPS los corre el dueño y pega la salida.
 - Guardar en git solo funciones terminadas y probadas. Los mensajes de commit terminan con la línea Co-Authored-By de Claude.

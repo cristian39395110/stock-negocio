@@ -26,6 +26,14 @@ $remoto = '/var/www/control-stock-codigo-barras/incoming'
 function Paso($texto) { Write-Host "`n== $texto ==" -ForegroundColor Cyan }
 function Frenar($texto) { Write-Host "X $texto" -ForegroundColor Red; exit 1 }
 
+if ($Subir) {
+  # Lo hecho desde el celular está en GitHub: si a esta PC le falta algo, subir desde acá lo borraría de la página.
+  git fetch --quiet origin main
+  if ($LASTEXITCODE -ne 0) { Frenar 'No se pudo consultar GitHub para ver si falta traer cambios. No se subió nada.' }
+  $faltan = git rev-list --count HEAD..origin/main
+  if ($LASTEXITCODE -ne 0 -or [int]$faltan -gt 0) { Frenar "Hay $faltan cambio(s) hechos desde el celular que faltan en esta PC. Corré:  git pull   y volvé a probar. No se subió nada." }
+}
+
 Paso '1/5 Estructura de la base (solo lectura)'
 node deploy/generar-esquema.js
 if ($LASTEXITCODE -ne 0) { Frenar 'No se pudo leer la estructura de la base local. ¿Está prendido MySQL (XAMPP)?' }
