@@ -1,5 +1,5 @@
 -- Estructura de la base de Control de stock (sin datos).
--- Generado por deploy/generar-esquema.js el 2026-12-27T00:10:04.903Z desde la base local.
+-- Generado por deploy/generar-esquema.js el 2026-12-28T15:21:57.720Z desde la base local.
 -- Solo crea tablas que no existan: no borra ni modifica nada.
 
 
@@ -87,6 +87,60 @@ CREATE TABLE IF NOT EXISTS `cajas` (
   CONSTRAINT `cajas_ibfk_1` FOREIGN KEY (`forrajeriaId`) REFERENCES `forrajerias` (`id`) ON UPDATE CASCADE,
   CONSTRAINT `cajas_ibfk_2` FOREIGN KEY (`usuarioIdApertura`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `cajas_ibfk_3` FOREIGN KEY (`usuarioIdCierre`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `carniceria_config` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `forrajeriaId` int(11) NOT NULL,
+  `modo` varchar(10) NOT NULL,
+  `productoId` int(11) DEFAULT NULL,
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `carniceria_config_negocio` (`forrajeriaId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `carniceria_cortes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `forrajeriaId` int(11) NOT NULL,
+  `mediaResId` int(11) NOT NULL,
+  `productoId` int(11) NOT NULL,
+  `kilos` decimal(14,3) NOT NULL,
+  `costoKilo` decimal(14,4) NOT NULL,
+  `costoReal` decimal(14,4) DEFAULT NULL,
+  `usuarioId` int(11) NOT NULL,
+  `clave` varchar(36) NOT NULL,
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `carniceria_cortes_clave` (`forrajeriaId`,`clave`),
+  KEY `carniceria_cortes_res` (`mediaResId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE IF NOT EXISTS `carniceria_reses` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `forrajeriaId` int(11) NOT NULL,
+  `numero` int(11) NOT NULL,
+  `modo` varchar(10) NOT NULL,
+  `nombre` varchar(60) NOT NULL DEFAULT 'Media res',
+  `kilos` decimal(14,3) NOT NULL,
+  `costoPagado` decimal(14,2) NOT NULL,
+  `merma` decimal(14,3) NOT NULL,
+  `estado` varchar(10) NOT NULL,
+  `ajusteCosto` decimal(14,2) NOT NULL DEFAULT 0.00,
+  `terminadaEn` datetime DEFAULT NULL,
+  `usuarioId` int(11) NOT NULL,
+  `clave` varchar(36) NOT NULL,
+  `createdAt` datetime NOT NULL,
+  `updatedAt` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `carniceria_reses_clave` (`forrajeriaId`,`clave`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -301,6 +355,7 @@ CREATE TABLE IF NOT EXISTS `forrajerias` (
   `latitud` decimal(10,7) DEFAULT NULL,
   `longitud` decimal(10,7) DEFAULT NULL,
   `numeroPrueba` int(11) NOT NULL DEFAULT 1,
+  `vendeCarne` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `forrajerias_promotor_id` (`promotorId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

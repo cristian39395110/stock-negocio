@@ -1,0 +1,5 @@
+# Los scripts que corren en Linux (VPS y GitHub) siempre con fin de línea LF.
+*.sh text eol=lf
+*.yml text eol=lf
+deploy/migraciones.txt text eol=lf
+deploy/vps-known-hosts text eol=lf

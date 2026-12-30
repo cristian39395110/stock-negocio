@@ -1,0 +1,97 @@
+# Botón "Subir al VPS": Actions → Subir al VPS → Run workflow (también desde el celular).
+# Nunca sube solo: con cada cambio únicamente se prueba y se compila. Al VPS va cuando el dueño toca el botón, y solo desde main.
+name: Subir al VPS
+
+on:
+  workflow_dispatch:
+    inputs:
+      cambios_en_base:
+        description: 'Ya vi el SQL y autorizo cambios en la base'
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && 'subir-vps' || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  probar:
+    name: Probar y armar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      base:
+        image: mariadb:10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: '1'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Instalar
+        run: |
+          npm --prefix backend ci --no-audit --no-fund
+          npm --prefix frontend ci --no-audit --no-fund
+      - name: Pruebas (base vacía, nunca la real)
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          NODE_ENV: test
+        run: bash scripts/pruebas-nube.sh
+      - name: Compilar y armar el paquete
+        run: |
+          npm --prefix frontend run build
+          bash deploy/armar-paquete.sh paquete.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: paquete
+          path: paquete.tar.gz
+          retention-days: 3
+
+  subir:
+    name: Subir al VPS
+    needs: probar
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: paquete
+      # Acá no se instala ni se corre nada de terceros: es el único paso que ve la llave.
+      - name: Actualizar
+        env:
+          VPS_LLAVE: ${{ secrets.VPS_LLAVE }}
+          ORDEN: ${{ inputs.cambios_en_base && 'subir-con-base' || 'subir' }}
+        run: |
+          set -o pipefail
+          if [ -z "$VPS_LLAVE" ]; then echo "::error::Falta cargar el secreto VPS_LLAVE en GitHub."; exit 1; fi
+          umask 077
+          printf '%s\n' "$VPS_LLAVE" | tr -d '\r' > "$RUNNER_TEMP/llave"
+          codigo=0
+          ssh -T -i "$RUNNER_TEMP/llave" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$PWD/deploy/vps-known-hosts" -o HostKeyAlgorithms=ssh-ed25519 \
+            root@2.24.100.105 "$ORDEN" < paquete.tar.gz 2>&1 | tee salida.txt || codigo=$?
+          rm -f "$RUNNER_TEMP/llave"
+          {
+            if [ "$codigo" = 0 ]; then echo '## ✅ La página ya está actualizada'
+            elif [ "$codigo" = 3 ]; then echo '## ⏸ No se subió: hay cambios en la base'; echo 'Leé el SQL de abajo. Si estás de acuerdo, tocá el botón otra vez con la casilla **"Ya vi el SQL y autorizo cambios en la base"** marcada.'
+            else echo '## ❌ No se pudo subir'; echo 'Copiá lo de abajo y pasáselo a Claude.'; fi
+            echo; echo '```'; sed 's/\x1b\[[0-9;]*m//g' salida.txt | tail -n 150; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$codigo"

@@ -37,7 +37,7 @@ async function main() {
       assert.equal((await request('/api/suscripciones/simular-pago-test',{})).status,404);
     });
     await check('No se pueden leer archivos internos mediante el importador',async()=>{
-      assert.equal((await request('/api/importaciones/cambiar-hoja',{rutaTemporal:require('path').resolve('.env')})).status,403);
+      assert.equal((await request('/api/importaciones/cambiar-hoja',{rutaTemporal:require('path').resolve('server.js')})).status,403);
     });
     await check('La API exige vista previa y rechaza parámetros alterados',async()=>{
       const params={alcance:'todos',operacion:'aumentar_porcentaje',valor:10};

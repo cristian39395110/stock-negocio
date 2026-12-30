@@ -8,6 +8,9 @@ Programa de control de stock para varios negocios (forrajerías, almacenes, kios
 - Roles: `superadmin`, `dueño`, `vendedor`, `promotor`.
 - Usa OpenAI (gpt-4.1-mini) solo para "Cargar remito con IA" y para detectar columnas al importar un Excel de proveedor. La carga de productos no usa IA.
 
+## Probar en la nube
+- `npm ci` en `backend` y `frontend`, un MariaDB/MySQL vacío (root sin clave) y `DB_HOST=127.0.0.1 DB_PORT=3306 bash scripts/pruebas-nube.sh`. No hay `.env` ni hace falta.
+
 ## Probar en la PC
 - MySQL de XAMPP en el puerto 3306: `C:\xampp\mysql\bin\mysqld.exe --defaults-file=C:\xampp\mysql\bin\my.ini`.
 - Las pruebas usan una base cuyo nombre contiene "test":
@@ -24,7 +27,14 @@ Programa de control de stock para varios negocios (forrajerías, almacenes, kios
 - Compilar el frontend: `cd frontend && node node_modules/vite/bin/vite.js build`.
 
 ## Subir al VPS
-- Desde la PC: `.\deploy\armar-paquete.ps1 -Subir`.
+- **Botón de GitHub** (el dueño lo usa desde el celular, con la PC apagada): repo privado `cristian39395110/stock-negocio` → Actions → "Subir al VPS" → Run workflow, en `main`. Prueba, compila, arma el paquete y actualiza. `.github/workflows/subir-vps.yml`.
+  - Nunca sube solo: con cada push o pull request únicamente prueba (`scripts/pruebas-nube.sh`). Claude no toca el botón: lo toca el dueño.
+  - Si la versión trae una migración nueva o cambiada, se frena, muestra el script con el SQL y no sube nada hasta que el dueño lo repita con la casilla "Ya vi el SQL y autorizo cambios en la base".
+  - La llave (secreto `VPS_LLAVE`) solo puede llamar a `recibir-github.sh` en el VPS. Se crea o se cambia con `.\deploy\instalar-boton.ps1`. Igual, el programa corre como root: quien pueda cambiar `main` y tocar el botón puede correr código en el VPS.
+  - Si cambia `recibir-github.sh`, hay que volver a correr `instalar-boton.ps1`.
+- Al terminar un cambio en la nube: dejarlo en una rama con pull request, decirle al dueño en palabras simples qué cambió, y mostrarle el SQL si lo hay. Él hace Merge y después toca el botón.
+- En la nube, si se agrega una migración, sumar también la tabla o columna a `deploy/esquema-base.sql` a mano (la PC lo genera sola desde su base).
+- Desde la PC: primero `git pull`, después `.\deploy\armar-paquete.ps1 -Subir`.
 - En el VPS queda en `/var/www/control-stock-codigo-barras`, con el proceso pm2 `control-stock`. Los datos compartidos están en `shared/`: el `.env`, `imagenes-productos` y `uploads`.
 - `deploy/actualizar.sh` respalda la base y después corre cada script de `deploy/migraciones.txt` con `--aplicar --produccion-autorizada`. Todos son idempotentes y solo agregan lo que falta.
 
@@ -118,7 +128,8 @@ Cuando un negocio escanea un código o escribe un nombre (por ejemplo "pure"), s
 - Commits: d675226 (estado inicial), 2878a57 (catálogo), d9c8b65 (sugerencias), a4d8a65 (primero el súper).
 - Ya subido al VPS: el catálogo (2878a57), con la migración `aplicarCatalogoReferencia.js`.
 - Ya subido al VPS: 61995ab (mejoras de Ventas), el modo fácil, la venta de sueltos por peso y el rediseño del modo fácil (los dos últimos, solo pantalla, sin cambios en la base), los colores del modo fácil y la carnicería (`aplicarCarniceria.js` crea solo `carniceria_config`, `carniceria_reses` y `carniceria_cortes`). Todo eso se subió el 2026-12-28 (versión 20261228-1147).
-- Falta subir: "También vende carne" (`aplicarVendeCarne.js` agrega solo `forrajerias.vendeCarne`). La migración `aplicarModoFacil.js` agrega solo `usuarios.modoFacil`. En la PC del dueño hay que correrla también: `node scripts/aplicarModoFacil.js --aplicar` desde `backend`, y lo mismo con `aplicarCarniceria.js` (hechas el 2026-12-28) y `aplicarVendeCarne.js` (falta).
+- También subido el 2026-12-28 (versión 20261228-1221): "También vende carne" (`aplicarVendeCarne.js` agrega solo `forrajerias.vendeCarne`). La migración `aplicarModoFacil.js` agrega solo `usuarios.modoFacil`. En la PC del dueño hay que correrla también: `node scripts/aplicarModoFacil.js --aplicar` desde `backend`, y lo mismo con `aplicarCarniceria.js` y `aplicarVendeCarne.js` (hechas el 2026-12-28).
+- Pedido por el dueño y sin hacer: en Carne, puntos de miles al escribir lo pagado, aviso si el kilo sale demasiado caro, y poder borrar una media res mal cargada si no se vendió nada de ella.
 - Pendiente:
   1. (Hecho el 2026-12-28) d9c8b65 y a4d8a65 ya están en el VPS, con `catalogo_referencia_descartes`.
   2. El súper tiene que estar subido con su commit de98be4 (lo hace la sesión del súper).
