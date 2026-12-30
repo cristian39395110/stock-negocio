@@ -27,12 +27,12 @@ Programa de control de stock para varios negocios (forrajerías, almacenes, kios
 - Compilar el frontend: `cd frontend && node node_modules/vite/bin/vite.js build`.
 
 ## Subir al VPS
-- **Botón de GitHub** (el dueño lo usa desde el celular, con la PC apagada): repo privado `cristian39395110/stock-negocio` → Actions → "Subir al VPS" → Run workflow, en `main`. Prueba, compila, arma el paquete y actualiza. `.github/workflows/subir-vps.yml`.
-  - Nunca sube solo: con cada push o pull request únicamente prueba (`scripts/pruebas-nube.sh`). Claude no toca el botón: lo toca el dueño.
+- **Sube solo al hacer Merge en `main`** (el dueño trabaja desde el celular, con la PC apagada): repo privado `cristian39395110/stock-negocio`. Prueba, compila, arma el paquete, respalda (quedan los 2 respaldos más nuevos) y actualiza; si la versión nueva no arranca, vuelve sola a la anterior. Para repetir una subida: Actions → "Subir al VPS" → Run workflow. `.github/workflows/subir-vps.yml`.
+  - **Todo lo que entra en `main` llega a los clientes.** Claude nunca hace Merge ni push a `main` sin que el dueño lo pida para ese cambio: trabaja en una rama con pull request, donde solo se prueba (`scripts/pruebas-nube.sh`). Los cambios que son solo de archivos `.md` no suben nada.
   - Si la versión trae una migración nueva o cambiada, se frena, muestra el script con el SQL y no sube nada hasta que el dueño lo repita con la casilla "Ya vi el SQL y autorizo cambios en la base".
   - La llave (secreto `STOCKSECRET`) solo puede llamar a `recibir-github.sh` en el VPS. Se crea o se cambia con `.\deploy\instalar-boton.ps1`. Igual, el programa corre como root: quien pueda cambiar `main` y tocar el botón puede correr código en el VPS.
   - Si cambia `recibir-github.sh`, hay que volver a correr `instalar-boton.ps1`.
-- Al terminar un cambio en la nube: dejarlo en una rama con pull request, decirle al dueño en palabras simples qué cambió, y mostrarle el SQL si lo hay. Él hace Merge y después toca el botón.
+- Al terminar un cambio en la nube: dejarlo en una rama con pull request, decirle al dueño en palabras simples qué cambió, y mostrarle el SQL si lo hay. Él hace Merge y se sube solo.
 - En la nube, si se agrega una migración, sumar también la tabla o columna a `deploy/esquema-base.sql` a mano (la PC lo genera sola desde su base).
 - Desde la PC: primero `git pull`, después `.\deploy\armar-paquete.ps1 -Subir`.
 - En el VPS queda en `/var/www/control-stock-codigo-barras`, con el proceso pm2 `control-stock`. Los datos compartidos están en `shared/`: el `.env`, `imagenes-productos` y `uploads`.
